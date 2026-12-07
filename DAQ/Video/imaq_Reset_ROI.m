@@ -51,7 +51,9 @@ roi = drawrectangle('Color', 'w', 'LineWidth', 1.5, 'Position', imaq.roi_positio
 %% sub; Update roi_position
     function GetROIPosition(~, ~)
         app.imaq.roi_position = round(roi.Position);
+        % Remember the ROI for the next session (MATLAB preferences)
+        setpref('BitPlayer', 'roi_position', app.imaq.roi_position);
         disp('New ROI position: ')
         disp(app.imaq.roi_position);
     end
-end
+end

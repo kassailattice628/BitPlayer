@@ -20,23 +20,34 @@ imaq = app.imaq;
 
 
 %% Image aquisition exploer 20220131 %%
-imaq.vid = videoinput("pointgrey", 1, "F7_Mono8_960x600_Mode1");
-imaq.vid.ROIPosition = [420  204  160  152];
+% Settings are kept in camera_config.m
+cfg = camera_config();
+imaq.cfg = cfg;
+
+imaq.vid = videoinput("pointgrey", 1, cfg.format);
+
+% ROI: use the one saved by imaq_Reset_ROI (survives MATLAB restarts)
+if ispref('BitPlayer', 'roi_position')
+    imaq.roi_position = getpref('BitPlayer', 'roi_position');
+else
+    imaq.roi_position = cfg.roi_default;
+end
+try
+    imaq.vid.ROIPosition = imaq.roi_position;
+catch ME
+    warning('imaq_ini:ROI', 'Saved ROI rejected (%s). Using default.', ME.message);
+    imaq.vid.ROIPosition = cfg.roi_default;
+end
 imaq.roi_position = imaq.vid.ROIPosition;
 imaq.vid.LoggingMode = 'disk';
 
 imaq.src = getselectedsource(imaq.vid);
 %imaq.src.FrameRate = 500;
 imaq.src.FrameRate = app.VideoFrameRate.Value;
-imaq.src.Strobe1 = "On";
+imaq.src.Strobe1 = "On";   % GPIO pin 2 -> DAQ ai0 (see camera_config.m)
 
-% Need to check Exposure, Shutter, and so on...
-% imaq.src.Exposure = 1.358;
-% imaq.src.ExposureMode = "Manual";
-% imaq.src.Gain = 11.398;
-% imaq.src.GainMode = "Manual";
-% imaq.src.Shutter = 1.924;
-% imaq.src.ShutterMode = "Manual";
+% Fix shutter and gain (Manual), after FrameRate
+imaq = imaq_lock_exposure(imaq, cfg);
 
 %% old setting 
 %{
@@ -68,7 +79,7 @@ imaq.src.ShutterMode = "Manual";
 %app.imaq.delay_ms = app.VideoCaptureDelay.Value;
 
 video_rec_time = app.VideoCaptureTime.Value/1000; % in sec
-imaq.vid.FramesPerTrigger = video_rec_time * imaq.src.FrameRate; %
+imaq.vid.FramesPerTrigger = round(video_rec_time * imaq.src.FrameRate);
 imaq.vid.TriggerRepeat = 0;
 imaq.vid.TriggerFrameDelay = 0; %if needed, add GUI
 
@@ -81,4 +92,4 @@ triggerconfig(imaq.vid, 'hardware', 'risingEdge', 'externalTriggerMode0-Source0'
 imaq.frame_rate = imaq.src.FrameRate; %actual FrameRate
 % Update imaq
 app.imaq = imaq;
-end
+end

@@ -125,17 +125,28 @@ switch app.CurrentState
         end
 
     case 'Saving.Movie'
-        if isrunning(app.imaq.vid)
-            % Still acquiring video
-            fprintf("%d frame is acquired.\n", app.imaq.vid.FramesAcquired);
-            while app.imaq.vid.FramesAcquired < app.imaq.vid.DiskLoggerFrameCount
-                pause(.1);
-                disp('Movie saving...')
+        % Wait until (1) the camera has acquired all frames of this
+        % trial and (2) the disk logger has written every acquired frame.
+        % (The previous condition, FramesAcquired < DiskLoggerFrameCount,
+        % was never true, so the loop did not wait at all.)
+        vid = app.imaq.vid;
+        t_wait = tic;
+        while (isrunning(vid) && vid.FramesAcquired < vid.FramesPerTrigger) || ...
+                vid.DiskLoggerFrameCount < vid.FramesAcquired
+            if toc(t_wait) > 5
+                warning('BitPlayer:MovieTimeout', ...
+                    'Movie not complete after 5 s: acquired %d, logged %d of %d.', ...
+                    vid.FramesAcquired, vid.DiskLoggerFrameCount, vid.FramesPerTrigger);
+                break
             end
-            stop(app.imaq.vid)
+            pause(0.05);
+        end
+        if isrunning(vid)
+            stop(vid)
         end
 
-        fprintf("%d frame is acquired.\n", app.imaq.vid.FramesAcquired);
+        fprintf("%d frames acquired, %d logged.\n", ...
+            vid.FramesAcquired, vid.DiskLoggerFrameCount);
         disp(['Movie is saved as: ', app.imaq.movie_fname]);
         app.capturing = false;
         app.CurrentState = 'Loop.End';

@@ -84,6 +84,20 @@ while app.loopON
         pause(0.1)
     end
 
+    %% Frame times of the movie, from the camera strobe (ai0) %%%%%
+    if app.CameraSave.Value && strcmp(app.CurrentState, 'Loop.End')
+        try
+            save_frame_times(app);
+        catch ME
+            warning('main_loop:FrameTimes', ...
+                'Trial #%d: frame times not saved (%s).', ...
+                app.recobj.n_in_loop, ME.message);
+        end
+        if isfield(app.imaq, 'settings')
+            app.recobj.camera = app.imaq.settings; % saved with recobj below
+        end
+    end
+
     %% Save this trial to disk immediately (per-trial save) %%%%%
     %  Runs only after analog capture AND (if CameraSave is ON) the
     %  per-trial video file are both finished, i.e. after 'Loop.End' is
@@ -209,4 +223,4 @@ end
 
 clear mfile %release the file handle
 
-end
+end

@@ -19,11 +19,11 @@ d_out = daq('ni');
 
 % Dev1: USB-6341(BNC), as triggerd recording
 % Add analog input channels (ch1~6)
-addinput(d_in, "Dev1", "ai0", "Voltage") %pupil X
-addinput(d_in, "Dev1", "ai1", "Voltage") %pupil Y
+addinput(d_in, "Dev1", "ai0", "Voltage") %camera strobe (GS3 GPIO pin2, 1k pull-up to +5V; LOW = exposure)
+addinput(d_in, "Dev1", "ai1", "Voltage") %TTL monitor (ao0 copy, e.g. LED sync); was pupil Y (iRec)
 addinput(d_in, "Dev1", "ai2", "Voltage") %photo sensor
 addinput(d_in, "Dev1", "ai3", "Voltage") %trigger monitor
-addinput(d_in, "Dev1", "ai4", "Voltage") %pupil size
+addinput(d_in, "Dev1", "ai4", "Voltage") %was pupil size (iRec), free
 addinput(d_in, "Dev1", "ai5", "Voltage") %researve
 
 % Add Rotary Encoder (ch7)
@@ -57,4 +57,4 @@ write(d_out, [0,0,0,0]);
 app.d_in = d_in;
 app.d_out = d_out;
 app.d_out_ao = d_out_ao;
-end
+end

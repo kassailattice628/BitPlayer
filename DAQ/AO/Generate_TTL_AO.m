@@ -12,10 +12,16 @@ ao = app.d_out_ao;
 
 delay = zeros(ao.Rate * r.TTL.Delay_in_sec, 1);
 
-size_pulseON = round(ao.Rate * r.TTL.SinglePulseWidth/1000 * r.TTL.DutyCycle);
+% One cycle = 1/Freq; ON for DutyCycle of it (= SinglePulseWidth ms).
+% (Before 2026-12, ON was SinglePulseWidth*DutyCycle and the cycle was
+%  SinglePulseWidth, i.e. the pulse was DutyCycle times too short and the
+%  frequency 1/DutyCycle times too high, e.g. 100 Hz/0.5 gave 2.5 ms at 200 Hz.)
+size_cycle = round(ao.Rate / r.TTL.Freq);
+size_pulseON = round(ao.Rate * r.TTL.DutyCycle / r.TTL.Freq);
+size_pulseON = min(max(size_pulseON, 1), size_cycle);
 pulseON = ones(size_pulseON, 1);
 
-size_pulseOFF = round(ao.Rate * r.TTL.SinglePulseWidth/1000 * (1 - r.TTL.DutyCycle));
+size_pulseOFF = size_cycle - size_pulseON;
 pulseOFF = zeros(size_pulseOFF, 1);
 
 pulses = repmat([pulseON; pulseOFF], r.TTL.PulseNum, 1);
@@ -32,4 +38,4 @@ r.TTL.outputSignal = [delay; pulses; zeros(10, 1)];
 %% Return
 app.recobj = r;
 app.d_out_ao = ao;
-end
+end
