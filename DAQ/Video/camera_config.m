@@ -51,4 +51,8 @@ cfg.strobe_ch = 1;          % column of CaptureData (ai0)
 cfg.strobe_threshold = 2.9; % V; exposure when the signal is BELOW this
 cfg.burst_gap_ms = 20;      % a gap longer than this ends the burst
 
+%% Photo sensor (stimulus onset)
+cfg.photo_ch = 3;           % column of CaptureData (ai2)
+cfg.photo_min_V = 0.01;     % V; smaller amplitude = no stimulus in the trial
+
 end
