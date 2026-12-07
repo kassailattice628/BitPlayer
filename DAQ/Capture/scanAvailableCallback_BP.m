@@ -125,31 +125,41 @@ switch app.CurrentState
         end
 
     case 'Saving.Movie'
-        % Wait until (1) the camera has acquired all frames of this
-        % trial and (2) the disk logger has written every acquired frame.
-        % (The previous condition, FramesAcquired < DiskLoggerFrameCount,
-        % was never true, so the loop did not wait at all.)
+        % Do NOT wait (pause) here: this is the DAQ callback, and a pause
+        % lets the next callback run inside this one (nested calls ->
+        % MATLAB freezes). Instead, check once per callback (10 times/s)
+        % and stay in this state until the movie is complete.
         vid = app.imaq.vid;
-        t_wait = tic;
-        while (isrunning(vid) && vid.FramesAcquired < vid.FramesPerTrigger) || ...
-                vid.DiskLoggerFrameCount < vid.FramesAcquired
-            if toc(t_wait) > 5
+        acquiring = isrunning(vid) && vid.FramesAcquired < vid.FramesPerTrigger;
+        logging = vid.DiskLoggerFrameCount < vid.FramesAcquired;
+
+        imaq = app.imaq;
+        if ~isfield(imaq, 'save_t0') || isempty(imaq.save_t0)
+            imaq.save_t0 = tic;
+            app.imaq = imaq;
+        end
+        timed_out = toc(imaq.save_t0) > 5;
+
+        if (acquiring || logging) && ~timed_out
+            % not finished yet; check again in the next callback
+        else
+            if timed_out
                 warning('BitPlayer:MovieTimeout', ...
                     'Movie not complete after 5 s: acquired %d, logged %d of %d.', ...
                     vid.FramesAcquired, vid.DiskLoggerFrameCount, vid.FramesPerTrigger);
-                break
             end
-            pause(0.05);
-        end
-        if isrunning(vid)
-            stop(vid)
-        end
+            imaq.save_t0 = [];
+            app.imaq = imaq;
 
-        fprintf("%d frames acquired, %d logged.\n", ...
-            vid.FramesAcquired, vid.DiskLoggerFrameCount);
-        disp(['Movie is saved as: ', app.imaq.movie_fname]);
-        app.capturing = false;
-        app.CurrentState = 'Loop.End';
+            if isrunning(vid)
+                stop(vid)
+            end
+            fprintf("%d frames acquired, %d logged.\n", ...
+                vid.FramesAcquired, vid.DiskLoggerFrameCount);
+            disp(['Movie is saved as: ', app.imaq.movie_fname]);
+            app.capturing = false;
+            app.CurrentState = 'Loop.End';
+        end
 
 end
 end

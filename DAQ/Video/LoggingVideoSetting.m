@@ -22,5 +22,6 @@ if strcmp(cfg.profile, "Motion JPEG AVI")
 end
 
 imaq.vid.DiskLogger = logvid;
+imaq.save_t0 = [];   % timer used by Saving.Movie (scanAvailableCallback_BP)
 
 end
