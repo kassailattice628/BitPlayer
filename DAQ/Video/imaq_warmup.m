@@ -38,7 +38,6 @@ vid.FramesPerTrigger = fpt;
 vid.TriggerFrameDelay = tfd;
 vid.TriggerRepeat = trp;
 vid.LoggingMode = 'disk';
-triggerconfig(vid, 'hardware', imaq.cfg.trigger_condition, imaq.cfg.trigger_source);
-
 imaq.vid = vid;
+imaq = imaq_set_trigger(imaq);
 end

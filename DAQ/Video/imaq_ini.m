@@ -85,7 +85,7 @@ imaq.vid.TriggerFrameDelay = 0; %if needed, add GUI
 
 % Save Mode & Trigger Mode
 imaq.vid.LoggingMode = 'disk'; % 'disk' or 'memory'
-triggerconfig(imaq.vid, 'hardware', cfg.trigger_condition, cfg.trigger_source);
+imaq = imaq_set_trigger(imaq);
 %triggerconfig(imaq.vid, 'manual');
 
 

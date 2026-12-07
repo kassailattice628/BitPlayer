@@ -34,7 +34,8 @@ end
 info = struct('n_strobes_burst', 0, 'n_frames', nFrames, ...
     'n_skip', NaN, 'n_skip_expected', nSkipExpected, ...
     'aligned_from', "", 'truncated', false, ...
-    'interval_ms', NaN, 'fps', NaN, 'warning', "");
+    'interval_ms', NaN, 'fps', NaN, 'warning', "", ...
+    'first_frame_partial', false);
 
 if isempty(starts)
     frame_t = nan(nFrames, 1);
@@ -98,10 +99,9 @@ end
 frame_t = nan(nFrames, 1);
 ok = ~isnan(idx);
 frame_t(ok) = t(idx(ok));
-if partial_first && ok(1) && idx(1) == 1
-    % The first exposure started at or before t(1); its exact time is unknown
-    frame_t(1) = NaN;
-end
+info.first_frame_partial = partial_first && ok(1) && idx(1) == 1;
+% If true, the first frame's exposure had already started at t(1)
+% (within one DAQ sample before it); frame_t(1) = t(1) then.
 
 if strlength(info.warning) > 0
     warning('strobe_frame_times:Check', '%s', info.warning);

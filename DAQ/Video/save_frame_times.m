@@ -20,7 +20,13 @@ cfg = imaq.cfg;
 n_in_loop = app.recobj.n_in_loop;
 movie_fname = imaq.movie_fname;
 nFrames = imaq.vid.DiskLoggerFrameCount;
-nSkipExpected = 2 + imaq.vid.TriggerFrameDelay;
+% Exposures before the first logged frame (measured 2026-12-07):
+% mode 0 -> 2 (exposures at 0 and 7.5 ms not logged); mode 15 -> 0 (to be confirmed)
+if contains(imaq.vid.TriggerSource, 'Mode15')
+    nSkipExpected = imaq.vid.TriggerFrameDelay;
+else
+    nSkipExpected = 2 + imaq.vid.TriggerFrameDelay;
+end
 
 sig = app.CaptureData(:, cfg.strobe_ch);
 t = app.CaptureTimestamps(:);
@@ -38,6 +44,11 @@ camera.TriggerCondition = imaq.vid.TriggerCondition;
 camera.TriggerSource = imaq.vid.TriggerSource;
 camera.FramesPerTrigger = imaq.vid.FramesPerTrigger;
 camera.TriggerFrameDelay = imaq.vid.TriggerFrameDelay;
+try
+    camera.TriggerParameter = imaq.src.TriggerParameter;
+catch
+    camera.TriggerParameter = NaN;
+end
 
 [p, n] = fileparts(movie_fname);
 out = fullfile(p, [n, '_frames.mat']);

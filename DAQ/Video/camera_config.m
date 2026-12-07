@@ -28,7 +28,9 @@ cfg.roi_default = [420 204 160 152];      % used only if no ROI was saved
 %   externalTriggerMode0  : standard (current; first 2 exposures not logged)
 %   externalTriggerMode1  : bulb (exposure = trigger pulse width)
 %   externalTriggerMode14 : overlapped exposure/readout
-%   externalTriggerMode15 : multi-shot (one trigger -> several frames)
+%   externalTriggerMode15 : multi-shot (one trigger -> TriggerParameter
+%                           frames; set to FramesPerTrigger by
+%                           imaq_set_trigger). Logs the exposure at 0 ms.
 cfg.trigger_condition = 'risingEdge';
 cfg.trigger_source = 'externalTriggerMode0-Source0';
 
