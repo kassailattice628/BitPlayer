@@ -38,7 +38,7 @@ vid.FramesPerTrigger = fpt;
 vid.TriggerFrameDelay = tfd;
 vid.TriggerRepeat = trp;
 vid.LoggingMode = 'disk';
-triggerconfig(vid, 'hardware', 'risingEdge', 'externalTriggerMode0-Source0');
+triggerconfig(vid, 'hardware', imaq.cfg.trigger_condition, imaq.cfg.trigger_source);
 
 imaq.vid = vid;
 end

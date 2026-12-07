@@ -23,6 +23,15 @@ cfg.format = "F7_Mono8_960x600_Mode1";   % Mode1 = 2x2 binning
 cfg.roi_default = [420 204 160 152];      % used only if no ROI was saved
                                           % (see imaq_Reset_ROI / setpref)
 
+%% Hardware trigger (camera GPIO pin 1 = Source0)
+% Valid choices: triggerinfo(vid). Modes listed by the GS3 adaptor:
+%   externalTriggerMode0  : standard (current; first 2 exposures not logged)
+%   externalTriggerMode1  : bulb (exposure = trigger pulse width)
+%   externalTriggerMode14 : overlapped exposure/readout
+%   externalTriggerMode15 : multi-shot (one trigger -> several frames)
+cfg.trigger_condition = 'risingEdge';
+cfg.trigger_source = 'externalTriggerMode0-Source0';
+
 %% Exposure (fixed, Manual)
 cfg.shutter_ms = 1.924;   % must stay well below 1000/fps (5 ms at 200 fps)
 cfg.gain_dB    = 11.398;

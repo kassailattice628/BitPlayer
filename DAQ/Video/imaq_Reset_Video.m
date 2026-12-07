@@ -26,12 +26,12 @@ imaq.vid.TriggerFrameDelay = delay_frames;
 
 % Save Mode & Trigger Mode
 imaq.vid.LoggingMode = 'disk'; % 'disk' or 'memory'
-triggerconfig(imaq.vid, 'hardware', 'risingEdge', 'externalTriggerMode0-Source0');
-
-% Exposure: fixed values from camera_config.m (Manual modes)
 if ~isfield(imaq, 'cfg')
     imaq.cfg = camera_config();
 end
+triggerconfig(imaq.vid, 'hardware', imaq.cfg.trigger_condition, imaq.cfg.trigger_source);
+
+% Exposure: fixed values from camera_config.m (Manual modes)
 imaq = imaq_lock_exposure(imaq, imaq.cfg);
 
 
