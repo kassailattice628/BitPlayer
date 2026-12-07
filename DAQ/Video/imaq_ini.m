@@ -90,6 +90,14 @@ triggerconfig(imaq.vid, 'hardware', 'risingEdge', 'externalTriggerMode0-Source0'
 
 
 imaq.frame_rate = imaq.src.FrameRate; %actual FrameRate
+
+%% Warm-up acquisition
+% The first acquisition after videoinput/setting changes starts late
+% (2026-12-07: 30 ms gap after the trigger, 2 more exposures skipped and
+% no end of burst, so the frame times of trial 1 were unknown). Take a
+% few frames once here so that trial 1 behaves like the later trials.
+imaq = imaq_warmup(imaq);
+
 % Update imaq
 app.imaq = imaq;
 end
