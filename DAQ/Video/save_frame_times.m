@@ -32,6 +32,12 @@ camera = struct();
 if isfield(imaq, 'settings')
     camera = imaq.settings;
 end
+% Trigger and frame settings actually used for this trial
+camera.TriggerType = imaq.vid.TriggerType;
+camera.TriggerCondition = imaq.vid.TriggerCondition;
+camera.TriggerSource = imaq.vid.TriggerSource;
+camera.FramesPerTrigger = imaq.vid.FramesPerTrigger;
+camera.TriggerFrameDelay = imaq.vid.TriggerFrameDelay;
 
 [p, n] = fileparts(movie_fname);
 out = fullfile(p, [n, '_frames.mat']);
