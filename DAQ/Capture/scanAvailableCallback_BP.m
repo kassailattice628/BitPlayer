@@ -71,6 +71,11 @@ if app.StandAloneModeButton.Value
 else
     app.RTS = any(app.DataFIFOBuffer(firstPoint:end, 8));
 end
+% Current RTS level (PTB holds RTS high while it waits for the next
+% trigger). app.RTS above looks back over the whole live window, so it
+% can still be true from the previous trial; main_loop waits on this one
+% before it sends a trigger.
+app.c.RTS_now = app.StandAloneModeButton.Value || data(end, 8) > 0;
 
 stateMonitor(app);
 %disp(app.CurrentState)
@@ -85,7 +90,10 @@ switch app.CurrentState
 
     case 'Capture.LookingForRTS'
 
-        if app.RTS
+        % Look for the trigger only after main_loop has sent it
+        % (app.capturing), otherwise detectTrigger would count missing
+        % triggers while main_loop is still waiting for PTB.
+        if app.RTS && ~isempty(app.capturing) && logical(app.capturing(1))
             app.CurrentState = 'Capture.LookingForTrigger';
             app.RTS = false;
         end

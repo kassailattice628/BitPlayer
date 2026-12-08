@@ -56,6 +56,33 @@ while app.loopON
         fprintf("Start Loop: #%d\n", app.recobj.n_in_loop);
     end
 
+    % Wait until PTB is ready (RTS high now), so that the trigger is
+    % never sent while PTB is stopped or still presenting a stimulus.
+    if ~app.StandAloneModeButton.Value
+        t_wait = tic; n_msg = 0;
+        while app.loopON && ~(isfield(app.c, 'RTS_now') && app.c.RTS_now)
+            pause(0.05)
+            if toc(t_wait) > 10 * (n_msg + 1)
+                n_msg = n_msg + 1;
+                fprintf('Waiting for PTB (RTS)... %d s\n', 10 * n_msg);
+            end
+        end
+        if ~app.loopON
+            % Stopped while waiting: disarm and leave the loop
+            write(app.d_out, [0, 0, 0, 0])
+            try
+                if app.CameraSave.Value && isrunning(app.imaq.vid)
+                    stop(app.imaq.vid)
+                end
+                if app.TTLSwitch.Value
+                    stop(app.d_out_ao)
+                end
+            catch
+            end
+            break
+        end
+    end
+
     if app.recobj.n_in_loop == 1
         t = tic;
         %write(app.d_out, [1, 1, 1, 0]);
@@ -162,12 +189,16 @@ while app.loopON
             end
         end
     else
-        while ~app.RTS
-            % Wait for finishing visual stimuli
+        % Wait for finishing visual stimuli: PTB sets RTS low during the
+        % stimulus and high again after its ISI. Use the current level
+        % (app.c.RTS_now), not app.RTS, which still sees the RTS of this
+        % trial's start inside the live window.
+        pause(0.2)
+        while ~(isfield(app.c, 'RTS_now') && app.c.RTS_now)
             if ~app.loopON
                 break
             end
-            pause(0.1)
+            pause(0.05)
         end
     end
 

@@ -91,7 +91,12 @@ while 1
 
         %%%%% ISI
         pause(app.ISI.Value)
-        setRTS(app.SerPort, true) %Ready to start DAQ
+        % Ready to start DAQ -- but only if STOP was not pressed during
+        % this trial (PTBSTOPButton sets RTS false; setting it true here
+        % again would let the DAQ keep running without stimuli).
+        if app.loopON
+            setRTS(app.SerPort, true)
+        end
         %%%%%%%%%%%%%%%%%%%%%%%%%%
 
         n_in_loop = n_in_loop + 1;
@@ -119,6 +124,13 @@ while 1
 end
 
 %%%%%%%%%% Out of Loop %%%%%%%%%%
+% Not ready: the DAQ waits until the PTB loop is started again
+if ~app.StandAloneModeButton.Value
+    try
+        setRTS(app.SerPort, false);
+    catch
+    end
+end
 
 sobj = app.sobj;
 sobj.n_in_loop = n_in_loop - 1;
