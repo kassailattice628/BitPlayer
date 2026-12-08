@@ -35,11 +35,23 @@ thr = base + 0.5 * amp;
 info.threshold_V = thr;
 hi = sig > thr;
 
+% Accept only a crossing after which the signal stays above the
+% threshold for at least cfg.photo_min_dur_ms (rejects short spikes,
+% e.g. crosstalk from a TTL monitor on the channel scanned before).
+if ~isfield(cfg, 'photo_min_dur_ms'), cfg.photo_min_dur_ms = 30; end
+nMin = max(1, round(cfg.photo_min_dur_ms / 1000 / median(diff(t))));
 up = find(~hi(1:end-1) & hi(2:end));
-if isempty(up)
-    return   % stimulus already on at the start of the capture
+i = [];
+for k = 1:numel(up)
+    seg = hi(up(k)+1 : min(n, up(k) + nMin));
+    if numel(seg) == nMin && all(seg)
+        i = up(k);
+        break
+    end
 end
-i = up(1);
+if isempty(i)
+    return   % no sustained stimulus (or already on at the start)
+end
 t_on = t(i) + (thr - sig(i)) / (sig(i+1) - sig(i)) * (t(i+1) - t(i));
 info.has_stim = true;
 

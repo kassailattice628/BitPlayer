@@ -54,5 +54,6 @@ cfg.burst_gap_ms = 20;      % a gap longer than this ends the burst
 %% Photo sensor (stimulus onset)
 cfg.photo_ch = 3;           % column of CaptureData (ai2)
 cfg.photo_min_V = 0.01;     % V; smaller amplitude = no stimulus in the trial
+cfg.photo_min_dur_ms = 30;  % stimulus must stay on this long (rejects spikes)
 
 end
