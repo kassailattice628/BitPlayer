@@ -172,7 +172,7 @@ for k = 1:nFiles
             end
             cmd = sprintf(['%s -hide_banner -nostdin -loglevel error -y -i %s ', ...
                 '-map 0:v:0 -c:v libx264 -preset %s -tune grain -crf %d ', ...
-                '-pix_fmt gray -f mp4 %s'], q(ffmpeg), q(avi), preset, crf, q(tmp));
+                '-pix_fmt gray -f mp4 %s'], qx(ffmpeg), q(avi), preset, crf, q(tmp));
             [st, out] = run_cmd(cmd);
             if st ~= 0 || ~isfile(tmp)
                 error('ffmpeg failed (exit %d): %s', st, last_line(out));
@@ -243,7 +243,7 @@ end
 
 %% ------------------------------------------------------------------
 function check_tool(exe, name)
-[st, out] = run_cmd(sprintf('%s -version', q(exe)));
+[st, out] = run_cmd(sprintf('%s -version', qx(exe)));
 if st ~= 0
     error('convert_session_movies:NoTool', ...
         ['%s not found or not working: %s\n%s\n', ...
@@ -255,7 +255,7 @@ end
 function n = count_frames(ffprobe, file)
 % Number of video packets (= frames for these files) without decoding
 cmd = sprintf(['%s -v error -select_streams v:0 -count_packets ', ...
-    '-show_entries stream=nb_read_packets -of csv=p=0 %s'], q(ffprobe), q(file));
+    '-show_entries stream=nb_read_packets -of csv=p=0 %s'], qx(ffprobe), q(file));
 [st, out] = run_cmd(cmd);
 n = NaN;
 if st == 0
@@ -280,12 +280,26 @@ end
 end
 
 function s = q(p)
+% File names: always quoted (spaces, Japanese characters)
 s = ['"', char(p), '"'];
 end
 
+function s = qx(p)
+% Executables: quoted only when the path has a space, so that a plain
+% 'ffmpeg' runs exactly as system('ffmpeg -version') does (2026-12-09:
+% the quoted form was not found on Windows).
+p = char(p);
+if contains(p, ' ')
+    s = ['"', p, '"'];
+else
+    s = p;
+end
+end
+
 function [st, out] = run_cmd(cmd)
-% On Windows, system() runs cmd.exe /c, which removes the first and last
-% quote when the line starts with a quote; the extra pair keeps them.
+% On Windows, cmd.exe removes the first and last quote of a line that
+% starts with a quote; the extra pair keeps them. Only needed when the
+% executable itself is quoted (path with a space).
 if ispc && startsWith(cmd, '"')
     cmd = ['"', cmd, '"'];
 end
