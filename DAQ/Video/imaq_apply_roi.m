@@ -62,21 +62,26 @@ if any(r(3:4) > req(3:4))
         num2str(req), minSz(1), minSz(2));
 end
 
-% 4. set and read back
-try
-    stoppreview(vid);
-catch
-end
-if isrunning(vid)
-    stop(vid);
-end
-try
-    vid.ROIPosition = r;
-catch ME
-    warning('imaq_apply_roi:SetFailed', ...
-        'Camera rejected ROI [%s] (%s). Using cfg.roi_default [%s].', ...
-        num2str(r), ME.message, num2str(cfg.roi_default));
-    vid.ROIPosition = cfg.roi_default;
+% 4. set and read back. Only when the ROI really changes: then Preview
+% is stopped (the ROI cannot change under it). When it is the same (e.g.
+% SAVE CAM ON calls imaq_Reset_Video), nothing is touched, so a running
+% Preview keeps going during the recording, as before.
+if ~isequal(double(vid.ROIPosition), r)
+    try
+        stoppreview(vid);
+    catch
+    end
+    if isrunning(vid)
+        stop(vid);
+    end
+    try
+        vid.ROIPosition = r;
+    catch ME
+        warning('imaq_apply_roi:SetFailed', ...
+            'Camera rejected ROI [%s] (%s). Using cfg.roi_default [%s].', ...
+            num2str(r), ME.message, num2str(cfg.roi_default));
+        vid.ROIPosition = cfg.roi_default;
+    end
 end
 used = double(vid.ROIPosition);
 
