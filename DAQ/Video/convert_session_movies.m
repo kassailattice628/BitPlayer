@@ -259,9 +259,11 @@ cmd = sprintf(['%s -v error -select_streams v:0 -count_packets ', ...
 [st, out] = run_cmd(cmd);
 n = NaN;
 if st == 0
-    tok = regexp(out, '(\d+)\s*$', 'tokens', 'once');
+    % The count is the only line that is just a number. Other lines (e.g.
+    % "Exiting with exit code 0" printed by ffmpeg 9 builds) are ignored.
+    tok = regexp(out, '^\s*(\d+)\s*$', 'tokens', 'lineanchors');
     if ~isempty(tok)
-        n = str2double(tok{1});
+        n = str2double(tok{1}{1});
     end
 end
 end
