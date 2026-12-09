@@ -13,8 +13,12 @@ try
     ax.DataAspectRatio = [1 1 1];
     ax.YDir = 'reverse';   % image orientation, row 1 at the top
     % The Preview button draws image(ax, zeros(...)) before preview().
-    % With NextPlot 'replace' that call would reset the limits set here.
-    ax.NextPlot = 'add';
+    % 'replacechildren': that call deletes the previous image (so the
+    % camera is free for the new one) but keeps the limits set here.
+    % ('add' kept the old image, and preview() then failed with "already
+    % associated with another custom image handle"; 'replace' would
+    % reset the limits.)
+    ax.NextPlot = 'replacechildren';
 catch ME
     warning('imaq_fit_preview_axes:Failed', ...
         'Preview axes not resized to the ROI (%s).', ME.message);
