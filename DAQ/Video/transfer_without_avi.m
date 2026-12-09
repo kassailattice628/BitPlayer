@@ -6,7 +6,9 @@ function ok = transfer_without_avi(src, dst)
 %   ok = transfer_without_avi(src, dst)
 %
 %   src : e.g. 'C:\Users\lattice\Research\BitPlayerData'
-%   dst : e.g. 'E:\BitPlayerData' (external disk) or '\\server\share\BitPlayerData'
+%   dst : e.g. 'E:\BitPlayerData' (external disk) or '\\ubuntu-pc\share\BitPlayerData'
+%         (Samba: use the \\server\share path; open it once in Explorer so
+%         that Windows has the password)
 %
 % - Files already in dst (same size and time) are skipped, so it can be run
 %   again at any time and continues an interrupted copy.
@@ -35,7 +37,10 @@ if ~isfolder(dst)
     end
 end
 logFile = fullfile(dst, 'copy_log.txt');
-opts = '/E /XF *.avi *.tmp.mp4 /R:1 /W:1 /NP';
+% /FFT: compare file times with 2 s tolerance. Needed for Samba (Ubuntu)
+% and NAS destinations, where times are stored differently; without it
+% robocopy may copy every file again on each run.
+opts = '/E /XF *.avi *.tmp.mp4 /R:1 /W:1 /NP /FFT';
 
 %% 1. Copy
 fprintf('Copying %s -> %s (without .avi) ...\n', src, dst);
