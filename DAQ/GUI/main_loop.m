@@ -9,6 +9,18 @@ function main_loop(app)
 %% Initialize condition
 
 app.recobj.n_in_loop = 1;
+
+% Session information (mouse ID, strain, LED dial, lens, um/px, stimulus
+% note): asked once per session (movie folder), saved in every
+% trial_XXX_frames.mat and in recobj. Done before the DAQ starts so that
+% the dialog does not hold up the DAQ callback.
+try
+    imaq_session_info(app);
+catch ME
+    warning('main_loop:SessionInfo', ...
+        'Session information not recorded (%s). Recording continues.', ME.message);
+end
+
 % Reset TTL
 write(app.d_out, [0, 0, 0, 0])
 app.d_in.ScansAvailableFcn = @(src, evt) scanAvailableCallback_BP(app, src, evt);

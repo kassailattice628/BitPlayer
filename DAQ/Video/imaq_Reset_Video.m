@@ -6,10 +6,17 @@ function imaq_Reset_Video(app)
 %%
 imaq = app.imaq;
 
+if ~isfield(imaq, 'cfg')
+    imaq.cfg = camera_config();
+end
+
 %% Setup Parameters
-%Update selected ROI
-imaq.vid.ROIPosition = imaq.roi_position;
-disp(imaq.vid.ROIPosition);
+%Update selected ROI (prints "ROI used: ..."; the value the camera
+%actually uses is kept in imaq.roi_position and saved with setpref)
+if ~isfield(imaq, 'roi_position') || isempty(imaq.roi_position)
+    imaq.roi_position = imaq.cfg.roi_default;
+end
+imaq = imaq_apply_roi(imaq, imaq.roi_position);
 
 imaq.src.FrameRate = app.VideoFrameRate.Value;
 imaq.frame_rate = imaq.src.FrameRate; %actual FrameRate
@@ -26,9 +33,6 @@ imaq.vid.TriggerFrameDelay = delay_frames;
 
 % Save Mode & Trigger Mode
 imaq.vid.LoggingMode = 'disk'; % 'disk' or 'memory'
-if ~isfield(imaq, 'cfg')
-    imaq.cfg = camera_config();
-end
 imaq = imaq_set_trigger(imaq);
 
 % Exposure: fixed values from camera_config.m (Manual modes)
@@ -40,5 +44,6 @@ imaq = imaq_lock_exposure(imaq, imaq.cfg);
 imaq.frame_rate = imaq.src.FrameRate;
 % Update imaq
 app.imaq = imaq;
+imaq_fit_preview_axes(app);
 
 end

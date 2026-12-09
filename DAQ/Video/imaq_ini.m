@@ -26,19 +26,15 @@ imaq.cfg = cfg;
 
 imaq.vid = videoinput("pointgrey", 1, cfg.format);
 
-% ROI: use the one saved by imaq_Reset_ROI (survives MATLAB restarts)
+% ROI: use the one saved by imaq_Reset_ROI (survives MATLAB restarts).
+% imaq_apply_roi enlarges it to cfg.roi_min_size if needed and keeps the
+% value the camera actually uses (printed as "ROI used: ...").
 if ispref('BitPlayer', 'roi_position')
-    imaq.roi_position = getpref('BitPlayer', 'roi_position');
+    roi = getpref('BitPlayer', 'roi_position');
 else
-    imaq.roi_position = cfg.roi_default;
+    roi = cfg.roi_default;
 end
-try
-    imaq.vid.ROIPosition = imaq.roi_position;
-catch ME
-    warning('imaq_ini:ROI', 'Saved ROI rejected (%s). Using default.', ME.message);
-    imaq.vid.ROIPosition = cfg.roi_default;
-end
-imaq.roi_position = imaq.vid.ROIPosition;
+imaq = imaq_apply_roi(imaq, roi);
 imaq.vid.LoggingMode = 'disk';
 
 imaq.src = getselectedsource(imaq.vid);
@@ -100,4 +96,5 @@ imaq = imaq_warmup(imaq);
 
 % Update imaq
 app.imaq = imaq;
+imaq_fit_preview_axes(app);
 end

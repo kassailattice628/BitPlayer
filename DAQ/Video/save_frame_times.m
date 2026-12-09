@@ -9,6 +9,8 @@ function save_frame_times(app)
 %   stim_on_rel, stim_off_rel : stimulus on/off from the trigger (s, photo sensor)
 %   frame_t_stim : each frame's time from the stimulus onset (s)
 %   photo        : photo sensor baseline/amplitude (photo_onset)
+%   session      : mouse ID, strain, LED dial, illumination, lens, um/px,
+%                  stimulus note (imaq_session_info; empty struct if none)
 %   movie_fname, n_in_loop
 %
 % Called from main_loop after the analog capture and the movie are both
@@ -60,12 +62,19 @@ try
 catch
     camera.TriggerParameter = NaN;
 end
+camera.ROIPosition = double(imaq.vid.ROIPosition);   % ROI actually used
+
+% Session information entered at DAQ START (imaq_session_info)
+session = struct();
+if isfield(app.recobj, 'session')
+    session = app.recobj.session;
+end
 
 [p, n] = fileparts(movie_fname);
 out = fullfile(p, [n, '_frames.mat']);
 save(out, 'frame_t', 'frame_t_rel', 'info', 'camera', ...
     'stim_on_t', 'stim_off_t', 'stim_on_rel', 'stim_off_rel', 'frame_t_stim', 'photo', ...
-    'movie_fname', 'n_in_loop');
+    'session', 'movie_fname', 'n_in_loop');
 
 fprintf('Frames #%d: %d logged, %d strobes in burst, %.2f fps, stimulus at %.1f ms (%s).\n', ...
     n_in_loop, nFrames, info.n_strobes_burst, info.fps, stim_on_rel * 1000, out);

@@ -1,8 +1,9 @@
 function cfg = camera_config()
 % Camera / movie settings for BitPlayer eye recording (one place to edit).
 %
-% Used by imaq_ini, imaq_Reset_Video, LoggingVideoSetting and
-% save_frame_times.  Change the values here, not in those files.
+% Used by imaq_ini, imaq_Reset_Video, imaq_Reset_ROI, imaq_apply_roi,
+% LoggingVideoSetting, save_frame_times, imaq_session_info and
+% convert_session_movies.  Change the values here, not in those files.
 %
 % Rig: FLIR Grasshopper3 GS3-U3-23S6M-C, Mode1 (2x2 binning), 200 fps.
 %
@@ -20,8 +21,20 @@ function cfg = camera_config()
 
 %% Video format
 cfg.format = "F7_Mono8_960x600_Mode1";   % Mode1 = 2x2 binning
-cfg.roi_default = [420 204 160 152];      % used only if no ROI was saved
-                                          % (see imaq_Reset_ROI / setpref)
+
+%% ROI [x y width height] in Mode1 pixels (sensor 960 x 600)
+% The ROI used is the one saved with setpref('BitPlayer','roi_position')
+% (Adjust ROI button, imaq_Reset_ROI). roi_default is used only when no
+% ROI has been saved. A saved ROI smaller than roi_min_size is enlarged
+% around its centre (2026-12-09: 160 x 152 px cut the eye corners; the
+% open eye is about 175 x 150 px at ~22 um/px).
+cfg.roi_default  = [204 216 224 184];   % centred on the old [236 232 160 152]
+cfg.roi_min_size = [220 180];           % [width height], px
+cfg.roi_step     = 8;                   % px; offsets and sizes are rounded
+                                        % to this before they are sent to
+                                        % the camera (the camera may still
+                                        % adjust; the value read back is
+                                        % the one saved and used)
 
 %% Hardware trigger (camera GPIO pin 1 = Source0)
 % Valid choices: triggerinfo(vid). Modes listed by the GS3 adaptor:
@@ -55,5 +68,28 @@ cfg.burst_gap_ms = 20;      % a gap longer than this ends the burst
 cfg.photo_ch = 3;           % column of CaptureData (ai2)
 cfg.photo_min_V = 0.01;     % V; smaller amplitude = no stimulus in the trial
 cfg.photo_min_dur_ms = 30;  % stimulus must stay on this long (rejects spikes)
+
+%% Session information (asked once per session, saved in every
+%% trial_XXX_frames.mat as "session"; see imaq_session_info.m)
+% These are only the first defaults: after the first session the last
+% entered values are offered (getpref('BitPlayer','session_info')).
+cfg.session_defaults = struct( ...
+    'mouse_id',     '', ...                       % taken from the Mouse ID box
+    'strain',       'C57BL/6J', ...
+    'led_dial',     'd5', ...                     % mark on the LED driver dial
+    'illumination', 'f40 (AC254-040-B), L 30.3 mm', ...
+    'lens',         'Kowa LM100JC1MS, extension ~53 mm, F2.8 (open), focus ring inf', ...
+    'um_per_px',    22, ...                       % 2026-12-09, +-5%
+    'stim_note',    '');
+
+%% Movie conversion after the session (convert_session_movies.m)
+% H.264, gray, -tune grain. 2026-12-09: CRF 16 keeps the small eye
+% movements (pupil centre within ~0.3 px of the MJPEG Q90 original, 1/4
+% of the size). CRF 20 or more, or no -tune grain, removed small
+% movements, so convert_session_movies refuses CRF >= 20.
+cfg.convert_crf    = 16;
+cfg.convert_preset = 'veryfast';
+cfg.ffmpeg         = 'ffmpeg';   % full path if ffmpeg is not on the PATH,
+                                 % e.g. 'C:\ffmpeg\bin\ffmpeg.exe'
 
 end
