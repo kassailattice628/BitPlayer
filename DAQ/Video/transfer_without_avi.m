@@ -19,6 +19,9 @@ function T = transfer_without_avi(src, dst, opts)
 % checked, its name is written to <src>\transfer_history.csv, and later
 % runs skip it, even if its files were moved or renamed on dst after the
 % analysis. (Without this, robocopy would copy the moved files again.)
+% Exceptions: a folder with no files is not sent; a folder dated today is
+% sent but not written to the history (recording may still go on), so the
+% next run sends what was added later.
 %
 % Options (Name=Value):
 %   Since  : 'yyyyMMdd'. Only folders whose name starts with a date on or
@@ -92,12 +95,18 @@ for k = 1:numel(names)
         T = [T; {string(n), "already sent", true, ""}]; %#ok<AGROW>
         continue
     end
+    if ~has_files(fullfile(src, n))
+        T = [T; {string(n), "empty, skipped", true, ""}]; %#ok<AGROW>
+        continue
+    end
     send{end + 1} = n; %#ok<AGROW>
 end
 
 nDone = sum(T.status == "already sent");
-fprintf('%s -> %s: %d folder(s) to send, %d already sent (in transfer_history.csv).\n', ...
-    src, dst, numel(send), nDone);
+nEmpty = sum(T.status == "empty, skipped");
+fprintf('%s -> %s: %d folder(s) to send, %d already sent (in transfer_history.csv), %d empty.\n', ...
+    src, dst, numel(send), nDone, nEmpty);
+today = char(datetime('now', 'Format', 'yyyyMMdd'));
 if isempty(send)
     return
 end
@@ -127,7 +136,10 @@ for k = 1:numel(send)
     % check: nothing left to copy (bit 1 = files would be copied, >= 8 = errors)
     [st2, out] = system(sprintf('robocopy "%s" "%s" %s /L /NJH /NJS /NDL', s, t, copyOpts));
     ok = st < 8 && st2 < 8 && bitand(st2, 1) == 0;
-    if ok
+    if ok && startsWith(n, today)
+        fprintf('    OK (%.0f s); dated today, so not written to the history (sent again next time)\n', toc(t0));
+        T = [T; {string(n), "sent (today, not recorded)", true, ""}]; %#ok<AGROW>
+    elseif ok
         append_history(histFile, n, dst);
         fprintf('    OK (%.0f s)\n', toc(t0));
         T = [T; {string(n), "sent", true, ""}]; %#ok<AGROW>
@@ -138,7 +150,7 @@ for k = 1:numel(send)
     end
 end
 fprintf('Done: %d sent, %d failed. History: %s\n', ...
-    sum(T.status == "sent"), sum(T.status == "FAILED"), histFile);
+    sum(startsWith(T.status, "sent")), sum(T.status == "FAILED"), histFile);
 end
 
 %% ------------------------------------------------------------------
@@ -166,6 +178,12 @@ if newFile
 end
 fprintf(fid, '%s,%s,%s\r\n', name, char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss')), dst);
 fclose(fid);
+end
+
+function tf = has_files(folder)
+% true if the folder or a subfolder holds at least one file
+f = dir(fullfile(folder, '**', '*'));
+tf = any(~[f.isdir]);
 end
 
 function p = trim_sep(p)
