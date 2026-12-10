@@ -21,7 +21,10 @@ function T = transfer_without_avi(src, dst, opts)
 % analysis. (Without this, robocopy would copy the moved files again.)
 % Exceptions: a folder with no files is not sent; a folder dated today is
 % sent but not written to the history (recording may still go on), so the
-% next run sends what was added later.
+% next run sends what was added later; a folder in the history that no
+% longer exists on dst at all (deleted there) is sent again
+% (MissingOnDst='skip' turns this off, e.g. if whole folders are moved
+% away on dst after the analysis).
 %
 % Options (Name=Value):
 %   Since  : 'yyyyMMdd'. Only folders whose name starts with a date on or
@@ -33,6 +36,8 @@ function T = transfer_without_avi(src, dst, opts)
 %            {'20261209Camera','20261209daq'}
 %   DryRun : true lists what would be sent and copies nothing (default false)
 %   Force  : true also sends folders already in the history (default false)
+%   MissingOnDst : 'resend' (default) sends a folder of the history again
+%            when dst has no folder of that name; 'skip' never does
 %
 % Inside a folder robocopy compares file by file (name, size, time +-2 s
 % with /FFT): files already in dst are skipped, files newer in dst are
@@ -53,6 +58,7 @@ arguments
     opts.Folders = {}
     opts.DryRun (1,1) logical = false
     opts.Force (1,1) logical = false
+    opts.MissingOnDst {mustBeMember(opts.MissingOnDst, {'resend', 'skip'})} = 'resend'
 end
 
 if ~ispc
@@ -92,8 +98,12 @@ for k = 1:numel(names)
         end
     end
     if ~opts.Force && ismember(n, done)
-        T = [T; {string(n), "already sent", true, ""}]; %#ok<AGROW>
-        continue
+        if strcmp(opts.MissingOnDst, 'resend') && ~isfolder(fullfile(dst, n))
+            fprintf('  %s: in the history but not on %s -> sent again\n', n, dst);
+        else
+            T = [T; {string(n), "already sent", true, ""}]; %#ok<AGROW>
+            continue
+        end
     end
     if ~has_files(fullfile(src, n))
         T = [T; {string(n), "empty, skipped", true, ""}]; %#ok<AGROW>

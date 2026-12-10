@@ -21,6 +21,13 @@ catch ME
         'Session information not recorded (%s). Recording continues.', ME.message);
 end
 
+% Movie folder of this session, converted to mp4 after DAQ STOP
+% (convert_after_session). DAQ STOP turns SAVE CAM off, so it is noted here.
+movieDirThisSession = '';
+if app.CameraSave.Value && isfield(app.imaq, 'movie_trial_dir')
+    movieDirThisSession = app.imaq.movie_trial_dir;
+end
+
 % Reset TTL
 write(app.d_out, [0, 0, 0, 0])
 app.d_in.ScansAvailableFcn = @(src, evt) scanAvailableCallback_BP(app, src, evt);
@@ -265,5 +272,17 @@ if app.saveON
 end
 
 clear mfile %release the file handle
+
+% Convert this session's movies to mp4 (camera_config: convert_after_session).
+% Runs after the last save; DAQ START is disabled while it runs.
+if ~isempty(movieDirThisSession)
+    try
+        convert_after_session(app, movieDirThisSession);
+    catch ME
+        warning('main_loop:Convert', ...
+            'Movie conversion not done (%s). Run convert_session_movies(''%s'') later.', ...
+            ME.message, movieDirThisSession);
+    end
+end
 
 end

@@ -89,6 +89,26 @@ cfg.session_defaults = struct( ...
 % movements, so convert_session_movies refuses CRF >= 20.
 cfg.convert_crf    = 16;
 cfg.convert_preset = 'veryfast';
+% Pixel format of the mp4. 'yuvj420p' (= the MJPEG original: full range
+% 0-255, chroma constant) opens in QuickTime, Fiji (FFMPEG plugin), VLC,
+% OpenCV, DeepLabCut; same size and same pupil results as 'gray'
+% (2026-12-10). 'gray' (High 4:0:0) does not open in QuickTime or Fiji.
+cfg.convert_pix_fmt = 'yuvj420p';
+% x264 options. 'b-pyramid=none' (2026-12-10) gave the smallest files
+% (trial_001: 0.81 MB; x264 default 0.84 MB; no B-frames 1.09 MB; MJPEG
+% original 3.6 MB). OpenCV (and so DeepLabCut) reads all 200 frames, also
+% by random access. Fiji's FFMPEG plugin reads only part of the frames of
+% files with B-frames: for Fiji, figures or talks convert single movies
+% separately. For files that every player reads, set convert_bframes = 0.
+cfg.convert_x264_params = 'b-pyramid=none';
+cfg.convert_bframes = [];          % [] = x264 default; 0 = no B-frames
+cfg.convert_after_session   = true;    % convert the Movie_N folder when the
+                                         % session ends (DAQ STOP; main_loop ->
+                                         % convert_after_session)
+cfg.convert_delete_original = false;   % true: delete each .avi once its .mp4
+                                         % passed the frame check. Keep false until
+                                         % avi and mp4 have been compared on
+                                         % sessions with stimuli.
 cfg.ffmpeg         = 'ffmpeg';   % full path if ffmpeg is not on the PATH,
                                  % e.g. 'C:\ffmpeg\bin\ffmpeg.exe'
 

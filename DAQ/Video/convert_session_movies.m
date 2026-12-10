@@ -14,6 +14,11 @@ function T = convert_session_movies(sessionDir, opts)
 %                    0-19: CRF 20 or more removed small eye movements in
 %                    the 2026-12-09 test, so it is refused.
 %   Preset         : x264 preset, default 'veryfast'
+%   PixFmt         : default cfg.convert_pix_fmt ('yuvj420p': opens in
+%                    QuickTime and Fiji; 'gray' does not)
+%   Overwrite      : true converts again even when a checked .mp4 exists
+%                    (e.g. to replace the old 'gray' mp4 files; needs the
+%                    .avi). Default false.
 %   FFmpeg         : ffmpeg executable, default cfg.ffmpeg ('ffmpeg' on
 %                    the PATH), e.g. 'C:\ffmpeg\bin\ffmpeg.exe'
 %   FFprobe        : ffprobe executable, default: next to FFmpeg
@@ -22,10 +27,18 @@ function T = convert_session_movies(sessionDir, opts)
 %   Recursive      : false (default). true also converts trial_*.avi in
 %                    subfolders (e.g. all Movie_N folders of one mouse).
 %   LogFile        : default <sessionDir>\convert_log.csv (appended)
+%   ProgressFcn    : function handle, called before each movie as
+%                    keepGoing = f(k, n, name) (k movies done of n) and once
+%                    at the end as f(n, n, ''). Returning false stops after
+%                    the current movie (used by convert_after_session for
+%                    its progress bar and Cancel button).
 %
 % Command per movie (written to trial_XXX.tmp.mp4, renamed when checked):
 %   ffmpeg -i trial_XXX.avi -c:v libx264 -preset veryfast -tune grain
-%          -crf 16 -pix_fmt gray trial_XXX.mp4
+%          -crf 16 -x264-params b-pyramid=none -pix_fmt yuvj420p
+%          -movflags +faststart trial_XXX.mp4
+% (cfg.convert_x264_params; cfg.convert_bframes = 0 adds -bf 0: no
+% B-frames, for players such as Fiji's FFMPEG plugin)
 % -tune grain is always used: without it small movements were removed.
 %
 % Check: number of video frames of .avi and .mp4 (ffprobe -count_packets)
@@ -41,10 +54,8 @@ function T = convert_session_movies(sessionDir, opts)
 % original_deleted, crf, message.
 %   status: converted / already_converted / failed
 %
-% Note: gray H.264 (High 4:0:0) is read by ffmpeg, OpenCV and
-% DeepLabCut. Windows Media Foundation (MATLAB VideoReader on Windows)
-% and QuickTime may not open it; keep the .avi until your own analysis
-% has been compared on both (first sessions).
+% Note: with PixFmt 'gray' (High 4:0:0, before 2026-12-10) QuickTime and
+% Fiji could not open the mp4; 'yuvj420p' (default) opens there too.
 %
 % Example:
 %   convert_session_movies('C:\Users\lattice\Research\BitPlayerData\Camera\...\Movie_3')
@@ -55,11 +66,14 @@ arguments
     sessionDir = ''
     opts.CRF (1,1) double = NaN
     opts.Preset = ''
+    opts.PixFmt = ''
+    opts.Overwrite (1,1) logical = false
     opts.FFmpeg = ''
     opts.FFprobe = ''
     opts.DeleteOriginal (1,1) logical = false
     opts.Recursive (1,1) logical = false
     opts.LogFile = ''
+    opts.ProgressFcn = []
 end
 
 cfg = camera_config();
@@ -94,6 +108,20 @@ preset = char(opts.Preset);
 if isempty(preset)
     preset = cfg.convert_preset;
 end
+pixFmt = char(opts.PixFmt);
+if isempty(pixFmt)
+    pixFmt = 'yuvj420p';
+    if isfield(cfg, 'convert_pix_fmt')
+        pixFmt = cfg.convert_pix_fmt;
+    end
+end
+extra = '';
+if isfield(cfg, 'convert_bframes') && ~isempty(cfg.convert_bframes)
+    extra = sprintf('%s-bf %d ', extra, cfg.convert_bframes);
+end
+if isfield(cfg, 'convert_x264_params') && ~isempty(cfg.convert_x264_params)
+    extra = sprintf('%s-x264-params %s ', extra, cfg.convert_x264_params);
+end
 ffmpeg = char(opts.FFmpeg);
 if isempty(ffmpeg)
     ffmpeg = cfg.ffmpeg;
@@ -124,8 +152,8 @@ else
 end
 files = files(~[files.isdir]);
 nFiles = numel(files);
-fprintf('convert_session_movies: %d movies in %s (CRF %d, %s, -tune grain, gray)\n', ...
-    nFiles, sessionDir, crf, preset);
+fprintf('convert_session_movies: %d movies in %s (CRF %d, %s, -tune grain, %s%s)\n', ...
+    nFiles, sessionDir, crf, preset, extra, pixFmt);
 if opts.DeleteOriginal
     fprintf('  DeleteOriginal = true: each .avi is deleted after its .mp4 passes the check.\n');
 end
@@ -133,6 +161,11 @@ end
 T = table();
 t0 = tic;
 for k = 1:nFiles
+    if ~isempty(opts.ProgressFcn) && ~opts.ProgressFcn(k - 1, nFiles, files(k).name)
+        fprintf('Cancelled before %s; %d of %d movies not processed (run again to continue).\n', ...
+            files(k).name, nFiles - k + 1, nFiles);
+        break
+    end
     avi = fullfile(files(k).folder, files(k).name);
     [p, n] = fileparts(avi);
     mp4 = fullfile(p, [n, '.mp4']);
@@ -155,7 +188,10 @@ for k = 1:nFiles
         done = false;
         if isfile(mp4)
             nmp4 = count_frames(ffprobe, mp4);
-            if nmp4 == row.frames_avi
+            if opts.Overwrite
+                % the old mp4 is replaced only after the new one passed the check
+                row.message = "overwritten. ";
+            elseif nmp4 == row.frames_avi
                 row.frames_mp4 = nmp4;
                 row.status = "already_converted";
                 row.ok = true;
@@ -171,8 +207,9 @@ for k = 1:nFiles
                 delete(tmp);
             end
             cmd = sprintf(['%s -hide_banner -nostdin -loglevel error -y -i %s ', ...
-                '-map 0:v:0 -c:v libx264 -preset %s -tune grain -crf %d ', ...
-                '-pix_fmt gray -f mp4 %s'], qx(ffmpeg), q(avi), preset, crf, q(tmp));
+                '-map 0:v:0 -c:v libx264 -preset %s -tune grain -crf %d %s', ...
+                '-pix_fmt %s -movflags +faststart -f mp4 %s'], ...
+                qx(ffmpeg), q(avi), preset, crf, extra, pixFmt, q(tmp));
             [st, out] = run_cmd(cmd);
             if st ~= 0 || ~isfile(tmp)
                 error('ffmpeg failed (exit %d): %s', st, last_line(out));
@@ -183,7 +220,7 @@ for k = 1:nFiles
                 error('frame count differs: avi %g, mp4 %g (mp4 deleted)', ...
                     row.frames_avi, row.frames_mp4);
             end
-            [okMove, msg] = movefile(tmp, mp4);
+            [okMove, msg] = movefile(tmp, mp4, 'f');
             if ~okMove
                 error('could not rename %s to .mp4 (%s)', tmp, msg);
             end
@@ -227,8 +264,12 @@ for k = 1:nFiles
     T = [T; R]; %#ok<AGROW>
 end
 
+if ~isempty(opts.ProgressFcn)
+    opts.ProgressFcn(nFiles, nFiles, '');
+end
+
 %% Summary
-if nFiles > 0
+if ~isempty(T)
     okRows = T.ok;
     fprintf(['Done in %.0f s: %d converted, %d already converted, %d FAILED. ', ...
         'Size %.1f MB -> %.1f MB (ok movies). Log: %s\n'], toc(t0), ...
