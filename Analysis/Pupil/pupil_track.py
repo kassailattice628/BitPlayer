@@ -374,9 +374,19 @@ def plot_overview(per_trial: dict, path: str, folder: str) -> None:
     for n in names:
         df = per_trial[n]
         t = df[tcol].to_numpy(float)
+        ok = df["ok"].to_numpy(bool)
+        det = df["detected"].to_numpy(bool)
         for a_, col in ((ax[0, 0], "dia"), (ax[1, 0], "cx"), (ax[1, 1], "cy")):
-            y = df[col].where(df["ok"]).to_numpy(float)
-            a_.plot(t, y, lw=0.8, alpha=0.7)
+            v = df[col].to_numpy(float)
+            a_.plot(t, np.where(ok, v, np.nan), lw=0.8, alpha=0.7)      # ok: line
+            bad = det & ~ok
+            if bad.any():                                               # flagged: grey dots
+                a_.plot(t[bad], v[bad], ".", color="0.6", ms=3, zorder=0)
+            if (~det).any():                                            # not found: red ticks
+                a_.plot(t[~det], np.zeros((~det).sum()), "|", color="red", ms=8,
+                        transform=a_.get_xaxis_transform(), clip_on=False)
+    ax[0, 0].text(0.01, 0.02, "line: ok   grey dots: flagged (not ok)   red ticks: no pupil",
+                  transform=ax[0, 0].transAxes, fontsize=7, color="0.3")
     ax[0, 0].set_ylabel("pupil diameter (px)")
     ax[1, 0].set_ylabel("pupil x (px)")
     ax[1, 1].set_ylabel("pupil y (px)")
