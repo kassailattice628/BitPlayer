@@ -18,22 +18,33 @@ d_out = daq('ni');
 %% Input Channel Setting
 
 % Dev1: USB-6341(BNC), as triggerd recording
-% Add analog input channels (ch1~6)
-addinput(d_in, "Dev1", "ai0", "Voltage") %camera strobe (GS3 GPIO pin2, 1k pull-up to +5V; LOW = exposure)
-addinput(d_in, "Dev1", "ai1", "Voltage") %TTL monitor (ao0 copy, e.g. LED sync); was pupil Y (iRec)
-addinput(d_in, "Dev1", "ai2", "Voltage") %photo sensor
-addinput(d_in, "Dev1", "ai3", "Voltage") %trigger monitor
-addinput(d_in, "Dev1", "ai4", "Voltage") %was pupil size (iRec), free
-addinput(d_in, "Dev1", "ai5", "Voltage") %researve
+% Column order of the recorded data = order of addinput below.
+% Add channels only at the END, so that existing columns keep their numbers
+% (column 7 encoder and 8 RTS are used in scanAvailableCallback_BP and the
+% analysis). Unused AI inputs: short the BNC (floating inputs pick up noise).
+% Add analog input channels (columns 1-6 of the data)
+% Earlier use: ai0-ai1 pupil X/Y and ai4 pupil size from iRec (until 2026-12-06);
+% ai1 TTL monitor (2026-12-07 to 12-11, moved to ai4 to keep the channel before
+% the photo sensor at 0 V).
+addinput(d_in, "Dev1", "ai0", "Voltage") %col 1: camera strobe (GS3 GPIO pin2 white, 1k pull-up to +5V; LOW = exposure). +-10 V [was iRec pupil X]
+addinput(d_in, "Dev1", "ai1", "Voltage") %col 2: free, shorted (keeps the channel before ai2 at 0 V). +-10 V [was iRec pupil Y, then TTL monitor]
+addinput(d_in, "Dev1", "ai2", "Voltage") %col 3: photo sensor (TIA board: S6775 + LMC6482, Rf 100k; 0-0.25 V). +-1 V (set below)
+addinput(d_in, "Dev1", "ai3", "Voltage") %col 4: trigger monitor (DAQ start trigger, > 4 V = trigger). +-10 V
+addinput(d_in, "Dev1", "ai4", "Voltage") %col 5: TTL monitor (ao0 copy, e.g. LED sync) when used; otherwise shorted. +-10 V [was iRec pupil size]
+addinput(d_in, "Dev1", "ai5", "Voltage") %col 6: free, shorted. +-10 V
 
 % Add Rotary Encoder (ch7)
 addinput(d_in, "Dev1", "ctr0",  "Position");
 d_in.Channels(7).EncoderType = "X4";
 % Add PTB_serialport connection RTS monitor (ch8)
 addinput(d_in, "Dev1", "Port0/Line4", "Digital")
+% Reward board (XIAO SAMD21, reward_controller_combo_fast), 3.3 V TTL; its GND to D GND
+addinput(d_in, "Dev1", "Port0/Line5", "Digital") %lick TTL  (board D7 / BNC2) -> column 9
+addinput(d_in, "Dev1", "Port0/Line6", "Digital") %valve TTL (board D2)        -> column 10
 
-%Range: (this cannot be changed in each channels)
-d_in.Channels(1).Range = [-5, 5];
+%Range: can be set per channel (default +-10 V; USB-6341 also +-5, +-1, +-0.2 V).
+%ai0 strobe stays at the default +-10 V (only the 2.9 V crossing is used).
+d_in.Channels(3).Range = [-1, 1];   % ai2 photo sensor; check that it stays below 1 V
 
 %% Output Channel Setting
 
