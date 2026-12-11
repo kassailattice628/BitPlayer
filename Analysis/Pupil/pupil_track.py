@@ -12,6 +12,7 @@ e.g. the DLC environment):
     python pupil_track.py /path/to/Movie_7
     python pupil_track.py /path/to/Movie_7 --out /path/to/results/Movie_7
     python pupil_track.py /path/to/Movie_7 --thr 0.45 --overlay 5
+    python pupil_track.py /path/to/Movie_7/trial_003.avi     # one movie only
 
 Output (default: <session>/pupil/):
     trial_XXX_pupil.csv   one row per frame (see COLUMNS below)
@@ -22,17 +23,18 @@ Output (default: <session>/pupil/):
 
 Method (tested 2026-12-10 on Movie_7: 200/200 frames, centre jitter
 0.05 px, about 1 ms per frame):
- 1. Threshold per trial from the median image: Otsu on the darker half
-    separates the eye from skin and fur, a second Otsu inside the eye
-    separates pupil from iris; threshold = pupil level + thr * (iris -
-    pupil level), thr = 0.5.
- 2. Glint = pixels >= sat (250), dilated; counted as pupil so that it does
-    not cut a hole in it.
+ 1. Threshold per trial from the median image: the threshold is raised
+    from the darkest pixels and the roundest, darkest blob (circularity x
+    contrast with the surrounding ring) gives the pupil and iris levels;
+    threshold = pupil level + thr * (iris - pupil level), thr = 0.5.
+ 2. Occluders = thin bright structures (glints, whiskers, hairs: white
+    top-hat > 60, or >= 250). Inside the pupil they are counted as pupil, so
+    that a whisker across the pupil does not split it.
  3. Pupil = the largest dark, round (circularity >= 0.6) blob that does
     not touch the image border; when several qualify, the one nearest to
     the previous frame's pupil.
  4. Ellipse fit (cv2.fitEllipse) to the blob outline without the points
-    next to the glint.
+    next to an occluder.
  5. Glint position = centroid of the saturated blob nearest to the pupil
     (for head or camera drift: use cx - glint_x, cy - glint_y).
 
@@ -50,12 +52,13 @@ COLUMNS of trial_XXX_pupil.csv:
     area          blob area (px^2)
     glint_x, glint_y  glint centroid (px), NaN if none near the pupil
     resid         median distance of the outline from the ellipse (px)
-    glint_frac    fraction of the outline removed next to the glint
+    hidden_frac   fraction of the outline removed next to glints, whiskers
+                  or hairs (not used for the fit)
     detected      a pupil was found
     flag_shape    minor/major < 0.75 (eyelid or lashes on the pupil?)
     flag_small    area < 60% of the trial median (blink, eyelid)
     flag_jump     centre moved > 8 px from the previous frame
-    flag_glint    glint_frac > 0.3 (outline mostly hidden by the glint)
+    flag_hidden   hidden_frac > 0.5 (outline mostly hidden)
     flag_fit      resid > 1.0 px
     flag_near     within 3 frames of a frame that is not detected or has
                   flag_shape / flag_small (eyelid moving in or out)
@@ -88,19 +91,23 @@ class Params:
     min_area: int = 100       # smallest pupil area (px^2)
     circ_min: float = 0.6     # smallest circularity 4*pi*A/P^2
     glint_dilate: int = 5     # glint mask dilation (px)
+    bright_tophat: int = 60   # occluder: brighter than its surroundings by this
+                              # (white top-hat): glints, whiskers, hairs
+    bridge: int = 11          # occluders inside the pupil up to about this width
+                              # (px) are bridged
     blur: int = 5             # Gaussian blur kernel before thresholding
     shape_min: float = 0.75   # flag_shape below this minor/major
     small_frac: float = 0.6   # flag_small below this fraction of median area
     jump_px: float = 8.0      # flag_jump above this displacement per frame
-    glint_frac_max: float = 0.3
+    hidden_frac_max: float = 0.5
     resid_max: float = 1.0
     pad_frames: int = 3       # flag_near: frames this close to a blink-like frame
     um_per_px: float = 22.0   # used when frames.mat has no session.um_per_px
 
 
 COLUMNS = ["frame", "t_rel", "t_stim", "cx", "cy", "major", "minor", "angle", "dia",
-           "dia_mm", "area", "glint_x", "glint_y", "resid", "glint_frac", "detected",
-           "flag_shape", "flag_small", "flag_jump", "flag_glint", "flag_fit", "flag_near", "ok"]
+           "dia_mm", "area", "glint_x", "glint_y", "resid", "hidden_frac", "detected",
+           "flag_shape", "flag_small", "flag_jump", "flag_hidden", "flag_fit", "flag_near", "ok"]
 
 
 # --------------------------------------------------------------------------
@@ -121,22 +128,89 @@ def read_gray(path: str) -> np.ndarray:
     return np.stack(frames)
 
 
-def estimate_levels(frames: np.ndarray, thr: float) -> dict:
-    """Pupil and iris grey levels from the median image (two Otsu steps)."""
+def _fill_holes(mask: np.ndarray) -> np.ndarray:
+    """Fill holes (e.g. glints inside the pupil) of a 0/1 mask."""
+    h, w = mask.shape
+    ff = mask.copy() * 255
+    pad = np.zeros((h + 2, w + 2), np.uint8)
+    cv2.floodFill(ff, pad, (0, 0), 128)   # background reachable from the corner
+    return ((ff != 128)).astype(np.uint8)
+
+
+def pupil_mask(img: np.ndarray, g: np.ndarray, thr: float, P: "Params"):
+    """Dark mask with occluders (glints, whiskers, hairs) bridged.
+
+    Occluders = thin bright structures (white top-hat > P.bright_tophat).
+    Where an occluder lies inside the dark area (dark on both sides), it is
+    counted as pupil; outside the pupil it is not. Returns (mask, occluder).
+    """
+    se = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (P.bridge, P.bridge))
+    tophat = cv2.morphologyEx(img, cv2.MORPH_TOPHAT, se)
+    occ = ((tophat > P.bright_tophat) | (img >= P.sat)).astype(np.uint8)
+    # include the blurred halo around each occluder (it is neither dark nor bright)
+    occ = cv2.dilate(occ, np.ones((P.glint_dilate, P.glint_dilate), np.uint8))
+    dark = (g < thr).astype(np.uint8)
+    bridged = cv2.morphologyEx(dark | occ, cv2.MORPH_CLOSE, se) & occ
+    mask = dark | (bridged & cv2.dilate(dark, se))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    return _fill_holes(mask), occ
+
+
+def estimate_levels(frames: np.ndarray, thr: float, P: "Params | None" = None) -> dict:
+    """Pupil threshold for one movie, from its median image.
+
+    The threshold is raised step by step from the darkest pixels; at each step
+    the round dark blobs are scored (circularity x contrast with a ring around
+    them). The best blob gives the pupil level (inside) and the iris level
+    (ring); the threshold is pupil + thr * (iris - pupil). This works both for
+    a large high-contrast pupil (Kowa, 2026-12) and a small low-contrast one
+    with many glints (recordings before 2026-11).
+    """
+    P = P or Params()
     med = np.median(frames[:: max(1, len(frames) // 20)], axis=0).astype(np.uint8)
-    low = med[med < np.median(med)].reshape(-1, 1)
-    t1, _ = cv2.threshold(low, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    eye = med[med < t1].reshape(-1, 1)
-    t2, _ = cv2.threshold(eye, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    pupil = float(np.median(eye[eye < t2]))
-    iris = float(np.median(eye[eye >= t2]))
+    g = cv2.GaussianBlur(med, (P.blur, P.blur), 0)
+    h, w = g.shape
+    lo, hi = np.percentile(g, [0.5, 60])
+    best = None
+    for t in np.arange(lo + 1, hi, 1.0):
+        mask, _ = pupil_mask(med, g, t, P)
+        n, lab, st, _ = cv2.connectedComponentsWithStats(mask, 8)
+        for k in range(1, n):
+            x, y, bw, bh, area = st[k]
+            if area < P.min_area or area > 0.25 * h * w:
+                continue
+            if x == 0 or y == 0 or x + bw >= w or y + bh >= h:
+                continue
+            blob = (lab == k).astype(np.uint8)
+            cnts, _ = cv2.findContours(blob, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            c = max(cnts, key=cv2.contourArea)
+            per = cv2.arcLength(c, True)
+            circ = 4 * np.pi * area / per ** 2 if per else 0
+            if circ < P.circ_min:
+                continue
+            r = max(3, int(np.sqrt(area / np.pi) * 0.4))
+            ring = cv2.dilate(blob, np.ones((2 * r + 1, 2 * r + 1), np.uint8)) & (1 - blob)
+            inside = float(np.median(med[blob > 0]))
+            outside = float(np.median(med[ring > 0]))
+            contrast = (outside - inside) / max(outside, 1.0)
+            score = circ * contrast * np.sqrt(area)
+            if best is None or score > best[0]:
+                best = (score, inside, outside, t, area, circ)
+    if best is None:
+        # fall back: darkest 2 % vs median
+        p2, p50 = np.percentile(g, [2, 50])
+        return {"pupil_level": float(p2), "iris_level": float(p50),
+                "threshold": float(p2 + thr * (p50 - p2)), "ratio": float(p50 / max(p2, 1)),
+                "found": False}
+    _, pupil, iris, t, area, circ = best
     return {"pupil_level": pupil, "iris_level": iris,
-            "threshold": pupil + thr * (iris - pupil), "ratio": iris / max(pupil, 1.0)}
+            "threshold": pupil + thr * (iris - pupil), "ratio": iris / max(pupil, 1.0),
+            "found": True, "area_px": float(area), "circularity": float(circ)}
 
 
 def _nan_row() -> dict:
     return {k: np.nan for k in ["cx", "cy", "major", "minor", "angle", "area",
-                                "glint_x", "glint_y", "resid", "glint_frac"]}
+                                "glint_x", "glint_y", "resid", "hidden_frac"]}
 
 
 def detect_frame(img: np.ndarray, thr: float, P: Params, prev_xy=None) -> dict:
@@ -145,9 +219,9 @@ def detect_frame(img: np.ndarray, thr: float, P: Params, prev_xy=None) -> dict:
     h, w = img.shape
     g = cv2.GaussianBlur(img, (P.blur, P.blur), 0)
     sat = (img >= P.sat).astype(np.uint8)
-    glint = cv2.dilate(sat, np.ones((P.glint_dilate, P.glint_dilate), np.uint8))
     dark = (g < thr).astype(np.uint8)
-    mask = cv2.morphologyEx(dark | glint, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    mask, occ = pupil_mask(img, g, thr, P)
+    hidden = occ
     n, lab, stats, cents = cv2.connectedComponentsWithStats(mask, 8)
 
     cands = []
@@ -172,8 +246,8 @@ def detect_frame(img: np.ndarray, thr: float, P: Params, prev_xy=None) -> dict:
         k, area, c = max(cands, key=lambda t: t[1])
 
     pts = c[:, 0, :]
-    keep = glint[pts[:, 1], pts[:, 0]] == 0
-    out["glint_frac"] = float(1 - keep.mean())
+    keep = hidden[pts[:, 1], pts[:, 0]] == 0
+    out["hidden_frac"] = float(1 - keep.mean())
     use = pts[keep] if keep.sum() >= 6 else pts
     if len(use) < 6:
         return out
@@ -202,7 +276,7 @@ def detect_frame(img: np.ndarray, thr: float, P: Params, prev_xy=None) -> dict:
 def track_movie(frames: np.ndarray, P: Params, levels: dict | None = None):
     """DataFrame (one row per frame) and the levels used."""
     if levels is None:
-        levels = estimate_levels(frames, P.thr)
+        levels = estimate_levels(frames, P.thr, P)
     rows, prev = [], None
     for f in frames:
         r = detect_frame(f, levels["threshold"], P, prev)
@@ -224,7 +298,7 @@ def add_flags(df: pd.DataFrame, P: Params) -> None:
     df["flag_small"] = det & (df["area"] < P.small_frac * med_area)
     step = np.hypot(df["cx"].diff(), df["cy"].diff())
     df["flag_jump"] = det & (step > P.jump_px)
-    df["flag_glint"] = det & (df["glint_frac"] > P.glint_frac_max)
+    df["flag_hidden"] = det & (df["hidden_frac"] > P.hidden_frac_max)
     df["flag_fit"] = det & (df["resid"] > P.resid_max)
     blinkish = (~det | df["flag_shape"] | df["flag_small"]).to_numpy()
     if P.pad_frames > 0 and blinkish.any():
@@ -233,7 +307,7 @@ def add_flags(df: pd.DataFrame, P: Params) -> None:
     else:
         near = np.zeros(len(df), bool)
     df["flag_near"] = det & near & ~blinkish
-    flags = df[["flag_shape", "flag_small", "flag_jump", "flag_glint", "flag_fit",
+    flags = df[["flag_shape", "flag_small", "flag_jump", "flag_hidden", "flag_fit",
                 "flag_near"]].any(axis=1)
     df["ok"] = det & ~flags
 
@@ -279,10 +353,12 @@ def find_trials(folder: str) -> list[tuple[str, str]]:
     return sorted(names.items())
 
 
-def analyze_session(folder: str, out: str | None, P: Params, overlay: int = 0) -> pd.DataFrame:
+def analyze_session(folder: str, out: str | None, P: Params, overlay: int = 0,
+                    trials: list[tuple[str, str]] | None = None) -> pd.DataFrame:
     out = out or os.path.join(folder, "pupil")
     os.makedirs(out, exist_ok=True)
-    trials = find_trials(folder)
+    if trials is None:
+        trials = find_trials(folder)
     if not trials:
         sys.exit(f"no trial_XXX.mp4 / .avi in {folder}")
     print(f"{len(trials)} trials in {folder} -> {out}")
@@ -322,7 +398,7 @@ def analyze_session(folder: str, out: str | None, P: Params, overlay: int = 0) -
             "ratio": lv["ratio"], "threshold": lv["threshold"],
             "seconds": time.time() - t0,
         }
-        for f in ("flag_shape", "flag_small", "flag_jump", "flag_glint", "flag_fit", "flag_near"):
+        for f in ("flag_shape", "flag_small", "flag_jump", "flag_hidden", "flag_fit", "flag_near"):
             row[f] = int(df[f].sum())
         summary.append(row)
         print(f"{name}: ok {row['ok']}/{n} (detected {row['detected']}), "
@@ -427,7 +503,7 @@ def plot_qc(frames: np.ndarray, df: pd.DataFrame, path: str, title: str) -> None
             a_.plot(r["cx"], r["cy"], "+", color=col, ms=6)
         if np.isfinite(r["glint_x"]):
             a_.plot(r["glint_x"], r["glint_y"], "x", color="cyan", ms=5)
-        flags = [f[5:] for f in ("flag_shape", "flag_small", "flag_jump", "flag_glint", "flag_fit",
+        flags = [f[5:] for f in ("flag_shape", "flag_small", "flag_jump", "flag_hidden", "flag_fit",
                                  "flag_near") if r[f]]
         a_.set_title(f"frame {i}" + (f"\n{','.join(flags)}" if flags else ""), fontsize=8)
         a_.axis("off")
@@ -440,7 +516,8 @@ def plot_qc(frames: np.ndarray, df: pd.DataFrame, path: str, title: str) -> None
 # --------------------------------------------------------------------------
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("session", help="Movie_N folder with trial_XXX.mp4 (or .avi) and trial_XXX_frames.mat")
+    ap.add_argument("session", help="Movie_N folder with trial_XXX.mp4 (or .avi) and "
+                    "trial_XXX_frames.mat, or one movie file")
     ap.add_argument("--out", default=None, help="output folder (default <session>/pupil)")
     ap.add_argument("--thr", type=float, default=Params.thr,
                     help="threshold between pupil (0) and iris (1) level (default 0.5)")
@@ -451,7 +528,18 @@ def main(argv=None):
                     help="QC images for the first N trials (default 3, 0 = none)")
     a = ap.parse_args(argv)
     P = Params(thr=a.thr, sat=a.sat, um_per_px=a.um_per_px)
-    analyze_session(a.session, a.out, P, overlay=a.overlay)
+    path = os.path.abspath(a.session)
+    if os.path.isfile(path):
+        # one movie: results go to the pupil folder next to it
+        folder = os.path.dirname(path)
+        name = re.match(r"(trial_\d+)\.", os.path.basename(path))
+        if not name:
+            sys.exit(f"not a trial_XXX movie: {path}")
+        analyze_session(folder, a.out, P, overlay=a.overlay, trials=[(name.group(1), path)])
+    elif os.path.isdir(path):
+        analyze_session(path, a.out, P, overlay=a.overlay)
+    else:
+        sys.exit(f"not found: {path}")
 
 
 if __name__ == "__main__":

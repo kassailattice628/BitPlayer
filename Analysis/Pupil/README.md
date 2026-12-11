@@ -34,16 +34,18 @@ for head or camera drift, use `cx - glint_x`, `cy - glint_y`.
 
 ## Method
 
-1. Threshold per trial: two Otsu steps on the median image (skin/eye, then
-   pupil/iris); threshold half way between the pupil and iris levels (`--thr`).
-2. Glint (>= 250) counted as pupil, so that it does not cut a hole.
+1. Threshold per trial: raised from the darkest pixels of the median image;
+   the roundest blob that is darker than its surroundings gives the pupil and
+   iris levels; threshold half way between them (`--thr`).
+2. Occluders = thin bright structures (glints, whiskers, hairs). Inside the
+   pupil they count as pupil, so a whisker across the pupil does not split it.
 3. Pupil = largest dark, round blob not touching the border (nearest to the
    previous frame when several).
-4. Ellipse fit to the outline without the points next to the glint.
+4. Ellipse fit to the outline without the points next to an occluder.
 
 Quality flags (`ok` is False if any is set): `flag_shape` (minor/major < 0.75),
 `flag_small` (area < 60% of the trial median), `flag_jump` (> 8 px per frame),
-`flag_glint` (> 30% of the outline hidden by the glint), `flag_fit` (outline
+`flag_hidden` (> 50% of the outline hidden by glints, whiskers or hairs), `flag_fit` (outline
 > 1 px from the ellipse), `flag_near` (within 3 frames of a blink-like frame).
 
 ## Tests (2026-12-10)
@@ -52,9 +54,11 @@ Quality flags (`ok` is False if any is set): `flag_shape` (minor/major < 0.75),
   ok, diameter 48-53 px (1.1 mm), centre jitter about 0.05 px; mp4 and avi
   give the same result.
 - Same movie with a simulated blink (eyelid closing over 10 frames, closed 6,
-  opening 10) and a hair across the pupil for 11 frames: every affected frame
-  and 3 frames on each side were flagged; the remaining ok frames stayed within
-  the normal range.
+  opening 10): every affected frame and 3 frames on each side were flagged.
+  A simulated hair across the pupil (11 frames) is bridged: those frames stay
+  ok with the same centre as their neighbours.
+- A frame of an older recording (2026-09-16: low contrast, several glints, a
+  whisker across the pupil): pupil found including the part above the whisker.
 
 Not yet tested: recordings with stimuli (small pupils, glint on the pupil
 edge), saccades, real blinks, albino mice. Compare with DeepLabCut on the same
