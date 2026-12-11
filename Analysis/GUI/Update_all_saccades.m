@@ -13,7 +13,12 @@ if ~isfield(app.sobj, 'Blankloop_times')
 end
 
 %%
-disp('Update all saccades...')
+cam = Is_camera_mode(app);
+if cam
+    disp('Update all trials (stimulus timing, locomotion; no saccades in camera mode)...')
+else
+    disp('Update all saccades...')
+end
 
 n_trials = min(size(p,2), size(t, 2));
 
@@ -48,6 +53,14 @@ for i = 1:n_trials
         p{1,i}.locomotion_velocity = locomotion_velocity;
     end
     
+    if cam
+        % Camera mode: AI0/AI1 are not eye positions
+        if rem(i, 20) == 0
+            fprintf('Processing trial# %d ...\n', i);
+        end
+        continue
+    end
+
     % Eye velocity
     if ~isfield(p{1, i}, 'eye_velocity')
         eye_velocity = Get_eye_velocity(data(:, 1:2, i), sampf);
@@ -81,6 +94,11 @@ disp('Done...')
 app.n_in_loop = i;
 app.Trial_n.Value = i;
 app.ParamsSave = p;
+
+if cam
+    Plot_next(app);
+    return
+end
 
 app.Max_H = max(max_h);
 app.Min_H = min(min_h);

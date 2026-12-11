@@ -5,6 +5,12 @@ function Plot_eye_movements(app)
 % Add detected saccade if exists.
 %
 %%
+if Is_camera_mode(app)
+    % Camera mode: no saccade marks; redraw the pupil panels.
+    Plot_camera_eye(app)
+    return
+end
+
 p = app.ParamsSave;
 n = app.n_in_loop;
 t = app.SaveTimestamps;
