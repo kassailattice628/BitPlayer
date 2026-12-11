@@ -95,6 +95,22 @@ else
         end
     end
 
+    %% Eye data source: camera (AI0 = strobe) or iRec (AI0/AI1 = pupil X/Y)
+    [isCam, why] = Is_camera_session(recobj, SaveData);
+    if isCam
+        mainvar.EyeSource = 'camera';
+        [mainvar.pupil_file, mainvar.dirname_movie, msg] = ...
+            Find_pupil_session(mainvar, recobj, f);
+        fprintf('Eye: camera (%s).\n%s\n', why, msg);
+    else
+        mainvar.EyeSource = 'irec';
+        for k = {'pupil_file', 'dirname_movie'}
+            if isfield(mainvar, k{1}), mainvar = rmfield(mainvar, k{1}); end
+        end
+        fprintf('Eye: iRec on AI0/AI1 (%s).\n', why);
+    end
+    mainvar.EyeSource_reason = char(why);
+
     %% Return
     disp(mainvar)
 
@@ -105,6 +121,7 @@ else
     app.recobj = recobj;
     app.sobj = sobj;
     app.ParamsSave = ParamsSave;
+    Set_eye_mode_GUI(app, isCam);
     if ~isempty(sobj)
         app.StimPattern.Text = ['Stim: ', sobj.Pattern];
     end

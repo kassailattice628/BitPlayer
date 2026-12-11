@@ -3,6 +3,13 @@ function Update_saccade(app)
 % Updata saccade
 %
 %%
+if Is_camera_mode(app)
+    % Saccade detection uses the iRec signals (AI0/AI1); not in camera mode.
+    app.ParamsSave{1,app.n_in_loop}.p_saccades = [];
+    app.ParamsSave{1,app.n_in_loop}.t_saccades = [];
+    return
+end
+
 p = app.ParamsSave;
 n = app.n_in_loop;
 t = app.SaveTimestamps;

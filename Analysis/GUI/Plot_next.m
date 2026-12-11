@@ -24,6 +24,13 @@ app.ParamsSave{1,n}.locomotion_velocity = locomotion_velocity;
 Set_plot(app.UIAxes_4, t(1:end-1, n), locomotion_velocity);
 Add_stim_timing(app.UIAxes_4, ON, OFF, 'Locomotion');
 
+%% Camera mode: pupil from the movie (no iRec, no saccade detection)
+if Is_camera_mode(app)
+    Plot_camera_eye(app)
+    return
+end
+
+%% iRec mode (AI0/AI1 = pupil X/Y)
 %% Get eye movment velocity
 eye_velocity = Get_eye_velocity(data(:, 1:2, n), app.recobj.sampf);
 app.ParamsSave{1,n}.eye_velocity = eye_velocity;
