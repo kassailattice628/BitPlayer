@@ -1,36 +1,31 @@
 function session = imaq_session_info(app, forceAsk)
-% Ask once per session for the recording conditions, and keep them in
-% app.recobj.session. save_frame_times writes them into every
-% trial_XXX_frames.mat (variable "session"), and main_loop saves recobj
-% (with recobj.session) in the daq_XX.mat file.
+% Keep the recording conditions of the session in app.recobj.session.
+% save_frame_times writes them into every trial_XXX_frames.mat (variable
+% "session"), main_loop saves recobj (with recobj.session) in the daq_XX.mat
+% file, and a text copy is written next to the data (session_info.txt).
 %
-%   imaq_session_info(app)         % asks only when the session is new
-%   imaq_session_info(app, true)   % asks again (to correct a value)
+%   imaq_session_info(app)         % called by main_loop at DAQ START
+%   imaq_session_info(app, true)   % show the dialog first (edit_session_info)
 %
-% Called by main_loop when DAQ START is pressed. A session is one movie
-% folder (Movie_N, made by SAVE CAM ON), or one daq file when the camera
-% is not saved. Pressing DAQ START again for the same folder does not ask
-% again.
+% No dialog at DAQ START (2026-12-15): the values are the ones last set with
+% the session-info button (edit_session_info, kept with setpref), or the
+% defaults in camera_config.m (cfg.session_defaults). Set
+% cfg.ask_session_info = true to show the dialog at every new session.
+%
+% A session is one movie folder (Movie_N, made by SAVE CAM ON), or one daq
+% file when the camera is not saved. DAQ START again for the same folder
+% keeps the values already saved.
 %
 % Fields of session:
-%   mouse_id      : from the Mouse ID box of BitPlayer (editable here)
-%   strain        : e.g. 'C57BL/6J'
-%   led_dial      : mark on the LED driver dial, e.g. 'd5'
-%   illumination  : e.g. 'f40 (AC254-040-B), L 30.3 mm'
-%   lens          : e.g. 'Kowa LM100JC1MS, extension ~53 mm, F2.8 (open), focus ring inf'
-%   um_per_px     : number, um per movie pixel (Mode1), e.g. 22
-%   stim_note     : stimulus conditions, free text
-%   confirmed     : false if the dialog was cancelled (defaults were used)
+%   mouse_id      : from the Mouse ID box of BitPlayer
+%   strain, illumination, lens, um_per_px, led_dial (optional), note
 %   time, key, folder, roi_position
-%
-% The last values entered are offered next time
-% (getpref('BitPlayer','session_info')); the first defaults are in
-% camera_config.m (cfg.session_defaults).
 
 if nargin < 2
     forceAsk = false;
 end
 session = struct();
+cfg = camera_config();
 
 %% Which session is this?
 camSave = false;
@@ -53,66 +48,26 @@ end
 
 if ~forceAsk && isfield(app.recobj, 'session') && ...
         isfield(app.recobj.session, 'key') && strcmp(app.recobj.session.key, key)
-    session = app.recobj.session;   % already entered for this session
+    session = app.recobj.session;   % already saved for this session
     return
 end
 
-%% Values offered in the dialog
-cfg = camera_config();
-s = cfg.session_defaults;
-if ispref('BitPlayer', 'session_info')
-    last = getpref('BitPlayer', 'session_info');
-    names = fieldnames(s);
-    for k = 1:numel(names)
-        if isfield(last, names{k})
-            s.(names{k}) = last.(names{k});
-        end
-    end
+%% Values: dialog only if asked for
+if forceAsk || (isfield(cfg, 'ask_session_info') && cfg.ask_session_info)
+    edit_session_info(app, false);   % updates the stored values (or nothing on Cancel)
 end
+vals = session_values(cfg);
+
+%% Build the session record
+session.mouse_id = '';
 try
-    if ~isempty(app.EditFieldMouseID.Value)
-        s.mouse_id = app.EditFieldMouseID.Value;
-    end
+    session.mouse_id = char(app.EditFieldMouseID.Value);
 catch
 end
-
-prompt = { ...
-    'Mouse ID', ...
-    'Strain', ...
-    'LED dial position (e.g. d1, d5)', ...
-    'Illumination (lens, L)', ...
-    'Camera lens (lens, extension, F, focus ring)', ...
-    'um/px (movie pixel)', ...
-    'Stimulus conditions (note)'};
-def = {char(s.mouse_id), char(s.strain), char(s.led_dial), ...
-    char(s.illumination), char(s.lens), num2str(s.um_per_px), char(s.stim_note)};
-opts.Resize = 'on';
-opts.WindowStyle = 'modal';
-answer = inputdlg(prompt, sprintf('Session information: %s', folder), ...
-    [1 70], def, opts);
-
-%% Read the answers
-if isempty(answer)
-    warning('imaq_session_info:Cancelled', ...
-        'Session information cancelled: the values shown were saved with confirmed = false.');
-    answer = def;
-    confirmed = false;
-else
-    confirmed = true;
+names = fieldnames(vals);
+for k = 1:numel(names)
+    session.(names{k}) = vals.(names{k});
 end
-session.mouse_id = strtrim(answer{1});
-session.strain = strtrim(answer{2});
-session.led_dial = strtrim(answer{3});
-session.illumination = strtrim(answer{4});
-session.lens = strtrim(answer{5});
-session.um_per_px = str2double(answer{6});
-if ~(isfinite(session.um_per_px) && session.um_per_px > 0)
-    warning('imaq_session_info:UmPerPx', ...
-        'um/px "%s" is not a positive number; saved as NaN.', answer{6});
-    session.um_per_px = NaN;
-end
-session.stim_note = strtrim(answer{7});
-session.confirmed = confirmed;
 session.time = char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm:ss'));
 session.key = key;
 session.folder = folder;
@@ -121,12 +76,7 @@ try
     session.roi_position = double(app.imaq.vid.ROIPosition);
 catch
 end
-
 app.recobj.session = session;
-
-%% Remember for next time (mouse ID comes from the BitPlayer box)
-pref = rmfield(session, {'confirmed', 'time', 'key', 'folder', 'roi_position'});
-setpref('BitPlayer', 'session_info', pref);
 
 %% Text copy next to the data (readable without MATLAB)
 try
@@ -143,7 +93,8 @@ try
         end
         fprintf(fid, '%s: %s\r\n', names{k}, v);
     end
-    fprintf('Session information saved: %s\n', txtFile);
+    fprintf('Session info saved: %s (mouse %s, %g um/px; change with the session-info button)\n', ...
+        txtFile, session.mouse_id, session.um_per_px);
 catch ME
     warning('imaq_session_info:Text', ...
         'session_info.txt not written (%s). The values are still saved in the .mat files.', ME.message);
