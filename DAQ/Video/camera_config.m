@@ -69,18 +69,21 @@ cfg.photo_ch = 3;           % column of CaptureData (ai2)
 cfg.photo_min_V = 0.01;     % V; smaller amplitude = no stimulus in the trial
 cfg.photo_min_dur_ms = 30;  % stimulus must stay on this long (rejects spikes)
 
-%% Session information (asked once per session, saved in every
-%% trial_XXX_frames.mat as "session"; see imaq_session_info.m)
-% These are only the first defaults: after the first session the last
-% entered values are offered (getpref('BitPlayer','session_info')).
+%% Session information (saved in every trial_XXX_frames.mat as "session",
+%% in recobj.session of the daq file and as session_info.txt; see
+%% imaq_session_info.m). Not asked at DAQ START: the last values are used.
+% Change them with the session-info button of BitPlayer (edit_session_info):
+% the new values are kept (setpref) and used from then on. These are only
+% the first defaults. The mouse ID comes from the Mouse ID box; the visual
+% stimulus is recorded by PTB.
 cfg.session_defaults = struct( ...
-    'mouse_id',     '', ...                       % taken from the Mouse ID box
     'strain',       'C57BL/6J', ...
-    'led_dial',     'd5', ...                     % mark on the LED driver dial
     'illumination', 'f40 (AC254-040-B), L 30.3 mm', ...
     'lens',         'Kowa LM100JC1MS, extension ~53 mm, F2.8 (open), focus ring inf', ...
     'um_per_px',    22, ...                       % 2026-12-09, +-5%
-    'stim_note',    '');
+    'led_dial',     '', ...                       % optional, approximate (analog dial)
+    'note',         '');                          % free text (e.g. camera moved)
+cfg.ask_session_info = false;   % true: show the dialog at every new session
 
 %% Movie conversion after the session (convert_session_movies.m)
 % H.264, gray, -tune grain. 2026-12-09: CRF 16 keeps the small eye

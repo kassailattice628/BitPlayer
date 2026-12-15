@@ -35,22 +35,23 @@ if samplesToPlot > 1
     xlim(app.RotaryEncoder,[a(firstPoint), a(end)])
 end
 
-% Channel assignment %
-%1 addinput(d_in, "Dev2", "ai0", "Voltage") %pupil X
-%2 addinput(d_in, "Dev2", "ai1", "Voltage") %pupil Y
-%3 addinput(d_in, "Dev2", "ai2", "Voltage") %photo sensor
-%4 addinput(d_in, "Dev2", "ai3", "Voltage") %trigger monitor
-%5 addinput(d_in, "Dev2", "ai4", "Voltage") %pupil size
-%6 addinput(d_in, "Dev2", "ai5", "Voltage") %researve: ex)ECG
-%7 addinput(d_in, "Dev2", "ctr0",  "Position") %rotary encoder
-%8 addinput(d_in, "Dev2", "Port0/Line4", "Digital") %RST monitor
+% Channel assignment (DAQ_ini.m, 2026-12-11) %
+%1 ai0 camera strobe      %2 ai1 free (shorted)   %3 ai2 photo sensor
+%4 ai3 trigger monitor    %5 ai4 TTL monitor      %6 ai5 free (shorted)
+%7 ctr0 rotary encoder    %8 Port0/Line4 RTS
+%9 Port0/Line5 lick TTL   %10 Port0/Line6 valve TTL
 
-%Pupil
+%TTL monitor / lick / valve (top plot)
 t = app.TimestampsFIFOBuffer(firstPoint:end);
+nCol = size(app.DataFIFOBuffer, 2);
 app.plot1(1).XData = t;
-app.plot1(1).YData = app.DataFIFOBuffer(firstPoint:end, 1);
-app.plot1(2).XData = t;
-app.plot1(2).YData = app.DataFIFOBuffer(firstPoint:end, 2);
+app.plot1(1).YData = app.DataFIFOBuffer(firstPoint:end, 5);
+if nCol >= 10
+    app.plot1(2).XData = t;
+    app.plot1(2).YData = 4 * app.DataFIFOBuffer(firstPoint:end, 9);
+    app.plot1(3).XData = t;
+    app.plot1(3).YData = 3 * app.DataFIFOBuffer(firstPoint:end, 10);
+end
 
 %Photo sensor
 app.plot2.XData = t;

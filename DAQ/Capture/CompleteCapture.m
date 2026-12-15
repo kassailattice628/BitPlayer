@@ -34,13 +34,13 @@ app.DataFIFOBuffer(firstSampleIndex:lastSampleIndex,:) = 0;
 app.CaptureTimestamps =...
     app.TimestampsFIFOBuffer(firstSampleIndex:lastSampleIndex);
 
-%% Update captured plot
+%% Update captured plot: photo sensor (ai2, left) and trigger monitor (ai3, right)
 app.plot4(1).XData = app.CaptureTimestamps;
-app.plot4(1).YData = app.CaptureData(:,1);
+app.plot4(1).YData = app.CaptureData(:,3);
 app.plot4(2).XData = app.CaptureTimestamps;
-app.plot4(2).YData = app.CaptureData(:,2);
+app.plot4(2).YData = app.CaptureData(:,4);
 app.PlotRecorded.Title.String = ...
-    ['Captured Trace: trial#:', num2str(app.recobj.n_in_loop)];
+    ['Captured Trace: trial#:', num2str(app.recobj.n_in_loop), ' (photo sensor / trigger)'];
 
 app.PlotRecorded.XLim =...
     [min(app.CaptureTimestamps), max(app.CaptureTimestamps)];
