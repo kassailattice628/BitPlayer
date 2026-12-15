@@ -1,6 +1,6 @@
 # BitPlayer
 
-Last Update 2024/9/19
+Last Update 2026/12/15
 
 ***
 BitPlayer is the Matlab app for
@@ -76,18 +76,76 @@ ___
 1. Add text info during stimu presentation ./PTB/GUI/ShowStimInfo.m
 1. Save stimulus-specific parameters ./PTB/CheckParams/Get_ParamsSave.m
 ___
-## DAQ channel configureation (see daq_ini)
-1. Recording Eye positino singal from iRecHS2 (anohter WindowsPC)
-    1. AI0: Pupil Horizontal movement
-    1. AI1: Pupil Verticac movement
-    1. AI2: Photo sensor
-    1. AI3: **** Used for trigger monitor
-    1. AI4: Pupil Size (not good)
-1. Video recording of Eye camera (200fps <- 500fps)
-1. Recoding locomotion (Rotary encoder)
+## DAQ channel configuration (see DAQ/Params/DAQ_ini.m)
+From 2026-12-14. Columns of the saved data (CaptureData). New channels are only added at the end, so the column numbers stay the same.
+
+| Column | Channel | Signal | Range |
+|---|---|---|---|
+| 1 | AI0 | Camera strobe (exposure = LOW) | ±10 V |
+| 2 | AI1 | Not used (shorted) | |
+| 3 | AI2 | Photo sensor (TIA board) | ±1 V |
+| 4 | AI3 | Trigger monitor | ±10 V |
+| 5 | AI4 | TTL monitor | ±10 V |
+| 6 | AI5 | Not used (shorted) | |
+| 7 | ctr0 | Rotary encoder | |
+| 8 | P0.4 | RTS (PTB trigger) | digital |
+| 9 | P0.5 | Lick TTL (reward board D7) | digital |
+| 10 | P0.6 | Valve TTL (reward board D2) | digital |
+
+The camera strobe pulses all the time, also between trials (the camera keeps running); this is normal.
+
+Earlier use (kept for old data):
+- Until 2026-12-06 (iRecHS2 on another Windows PC): AI0 pupil horizontal, AI1 pupil vertical, AI2 photo sensor, AI3 trigger monitor, AI4 pupil size (not good).
+- 2026-12-07 to 12-11: AI1 TTL monitor.
+
+## Recording with the eye camera (BitPlayer-DAQ, from 2026-12)
+1. Start BitPlayer_daq. After replacing any .m file, restart the app (the plots are made only at start-up).
+1. Camera: press **Camera OFF** (it turns ON), then **Preview**. Use **Adujst ROI** to choose the eye area. The ROI is kept for the next time; an ROI smaller than 220 x 180 px is enlarged around its centre.
+1. Session information: press **Config** (IMAQ panel) to change strain, illumination, lens, µm/px, LED dial (optional, the dial is approximate) and a note.
+    - OK keeps the values for later sessions, and also applies them to the session being recorded (trials already saved keep the old values).
+    - Cancel changes nothing.
+    - The values are not asked at DAQ START. The last values are used; the first defaults are in DAQ/Video/camera_config.m (`cfg.session_defaults`). Set `cfg.ask_session_info = true` to be asked every session.
+    - The mouse ID comes from the Mouse ID box. The visual stimulus is recorded by PTB.
+1. Enter the Mouse ID, press **SAVE CAM ON** (a new Movie_N folder) and **SAVE-ON**, then **DAQ START**. The command window shows `Session info saved: ...`. MATLAB warnings appear only in the command window.
+1. **DAQ STOP**: the movies of the session are converted to mp4 automatically (progress bar; DAQ START is disabled while it runs). Cancel stops after the current movie; convert the rest later with `convert_session_movies(movieDir)`. The .avi files are kept (`cfg.convert_delete_original = false`).
+
+Live plots:
+- Top: TTL monitor (AI4), lick (x4) and valve (x3). Lick and valve are 0/1 signals, multiplied by 4 and 3 so that the lines do not overlap.
+- Bottom (after each trial): photo sensor (left axis) and trigger monitor (right axis).
+
+Files in Movie_N:
+- trial_XXX.avi: original movie (Motion JPEG, Q90).
+- trial_XXX.mp4: H.264, CRF 16, yuvj420p (opens in QuickTime, Fiji, VLC, OpenCV, DeepLabCut).
+- trial_XXX_frames.mat: time of each frame from the camera strobe (frame k = strobe k+2 of the burst), stimulus onset from the photo sensor, and the session information.
+- session_info.txt, convert_log.csv.
+
+Settings (camera, exposure, trigger, ROI, conversion): DAQ/Video/camera_config.m.
+
+### Copy data without the .avi files
+```matlab
+src = 'C:\Users\<user>\Research\BitPlayerData';   % data folder of BitPlayer-DAQ
+dst = '\\<server>\<share>';   % Samba share; open it once in Explorer first (password)
+transfer_without_avi(src, dst, DryRun=true)   % list only
+transfer_without_avi(src, dst)                % copy
+transfer_without_avi(src, dst, Since='20261208')   % first time only
+```
+Each dated folder is sent once (transfer_history.csv); a folder dated today is sent again next time. Log: transfer_log.txt. Details: `help transfer_without_avi`.
+
+### Pupil analysis
+Python tracker without DeepLabCut: Analysis/Pupil (branch pupil-analysis), see its README. If the ok rate of a session is low (e.g. below 80 %), use DeepLabCut for the whole session or dataset; do not mix the two methods frame by frame.
 
 ***
 ## Change history
+2026/12/15
+* Session information: no dialog at DAQ START; changed with the Config button (edit_session_info). Stimulus note removed, LED dial optional.
+* Live plots: top = TTL monitor (AI4) / lick / valve, bottom = photo sensor / trigger monitor.
+* DAQ_ini: AI2 ±1 V, TTL monitor on AI4, lick/valve TTL on P0.5/P0.6 (columns 9-10).
+
+2026/12/07-12/11
+* Camera strobe on AI0 gives the time of every frame (trial_XXX_frames.mat).
+* Wider ROI, ROI reselection, session information.
+* Automatic mp4 conversion after DAQ STOP; transfer_without_avi.
+
 2024/09/19
 * Modify RandomChecer for Decoding project.
 * Reduce the number of pixels (ex., 5x5)

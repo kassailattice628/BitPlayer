@@ -7,8 +7,8 @@ function T = transfer_without_avi(src, dst, opts)
 %   transfer_without_avi(src, dst, Name=Value, ...)
 %   T = transfer_without_avi(...)          % what was done, as a table
 %
-%   src : e.g. 'C:\Users\lattice\Research\BitPlayerData'
-%   dst : e.g. '\\10.25.100.42\s2p_working' (Samba: open it once in
+%   src : e.g. 'C:\Users\<user>\Research\BitPlayerData'
+%   dst : e.g. '\\<server>\<share>' (Samba: open it once in
 %         Explorer so that Windows has the password) or 'E:\BitPlayerData'
 %
 % Every folder directly under src is copied to a folder of the same name
