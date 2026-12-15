@@ -10,7 +10,7 @@ function [pupil_file, movie_dir, msg] = Find_pupil_session(mainvar, recobj, fnam
 %
 % If it is not there and ask is true, a dialog lets you pick
 % pupil_session.mat (e.g. results written with --out elsewhere).
-% pupil_file is '' when there are no results (raw AI0/AI1 are shown).
+% pupil_file is '' when there are no results (raw AI0, AI1, AI4 are shown).
 
 if nargin < 4
     ask = true;
@@ -61,9 +61,9 @@ end
 
 if ~isempty(movie_dir)
     msg = sprintf(['No pupil results in %s. Run:\n  python pupil_track.py %s\n' ...
-        'Showing AI0 (strobe) and AI1 for now.'], movie_dir, movie_dir);
+        'Showing raw AI0 (strobe), AI1 and AI4 for now.'], movie_dir, movie_dir);
 else
-    msg = 'Movie folder not found; showing AI0 (strobe) and AI1.';
+    msg = 'Movie folder not found; showing raw AI0 (strobe), AI1 and AI4.';
 end
 
 if ask
@@ -72,7 +72,7 @@ if ask
         start = mainvar.dirname_daq;
     end
     [f, p] = uigetfile(fullfile(start, '*.mat'), ...
-        'pupil_session.mat for this daq file (Cancel: show raw AI0/AI1)');
+        'pupil_session.mat for this daq file (Cancel: show raw AI0, AI1, AI4)');
     if ~isequal(f, 0)
         pupil_file = fullfile(p, f);
         msg = sprintf('Pupil results: %s', pupil_file);

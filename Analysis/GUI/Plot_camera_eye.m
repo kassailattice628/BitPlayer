@@ -4,7 +4,9 @@ function Plot_camera_eye(app)
 % With pupil results (pupil_track.py -> Movie_N/pupil/pupil_session.mat):
 %   UIAxes_1 pupil centre X, UIAxes_2 pupil centre Y, UIAxes_3 diameter.
 %   Blue = ok frames, grey dots = flagged frames (blink, eyelid, glint...).
-% Without them: raw AI0 (camera strobe), AI1 (TTL monitor), AI4.
+% Without them: raw AI0 (camera strobe), AI1 and AI4. The TTL monitor is
+% on AI1 until 2026-12-11 and on AI4 from 2026-12-14 (DAQ_ini.m); the
+% other one is shorted (flat).
 %
 % Frame times: t(1, n) + t_rel (strobe-based, from trial_XXX_frames.mat).
 
@@ -56,8 +58,8 @@ if ~isempty(P)
     Add_stim_timing(app.UIAxes_3, ON, OFF, 'Diameter')
 else
     raw = {1, 'AI0 -- camera strobe (LOW = exposure)';
-           2, 'AI1 -- TTL monitor';
-           5, 'AI4'};
+           2, 'AI1 -- TTL monitor until 2026-12-11 (shorted after)';
+           5, 'AI4 -- TTL monitor from 2026-12-14'};
     ax = {app.UIAxes_1, app.UIAxes_2, app.UIAxes_3};
     for i = 1:3
         ch = raw{i, 1};
