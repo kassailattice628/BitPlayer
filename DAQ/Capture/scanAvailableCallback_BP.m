@@ -140,7 +140,10 @@ switch app.CurrentState
         % and stay in this state until the movie is complete.
         vid = app.imaq.vid;
         acquiring = isrunning(vid) && vid.FramesAcquired < vid.FramesPerTrigger;
-        logging = vid.DiskLoggerFrameCount < vid.FramesAcquired;
+        % memory mode (cfg.write_after_trial): nothing is written now,
+        % main_loop writes the movie after this state (write_trial_movie)
+        in_memory = strcmp(vid.LoggingMode, 'memory');
+        logging = ~in_memory && vid.DiskLoggerFrameCount < vid.FramesAcquired;
 
         imaq = app.imaq;
         if ~isfield(imaq, 'save_t0') || isempty(imaq.save_t0)
@@ -163,9 +166,14 @@ switch app.CurrentState
             if isrunning(vid)
                 stop(vid)
             end
-            fprintf("%d frames acquired, %d logged.\n", ...
-                vid.FramesAcquired, vid.DiskLoggerFrameCount);
-            disp(['Movie is saved as: ', app.imaq.movie_fname]);
+            if in_memory
+                fprintf("%d frames acquired (written after the trial).\n", ...
+                    vid.FramesAcquired);
+            else
+                fprintf("%d frames acquired, %d logged.\n", ...
+                    vid.FramesAcquired, vid.DiskLoggerFrameCount);
+                disp(['Movie is saved as: ', app.imaq.movie_fname]);
+            end
             app.capturing = false;
             app.CurrentState = 'Loop.End';
         end

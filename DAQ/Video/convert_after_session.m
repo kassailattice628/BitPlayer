@@ -35,10 +35,13 @@ end
 try
     vid = app.imaq.vid;
     t0 = tic;
-    while isvalid(vid) && vid.DiskLoggerFrameCount < vid.FramesAcquired && toc(t0) < 5
+    % only for disk logging; in memory mode (cfg.write_after_trial) the
+    % movie was written by main_loop before this point
+    diskMode = isvalid(vid) && strcmp(vid.LoggingMode, 'disk');
+    while diskMode && isvalid(vid) && vid.DiskLoggerFrameCount < vid.FramesAcquired && toc(t0) < 5
         pause(0.1);
     end
-    if isvalid(vid) && vid.DiskLoggerFrameCount < vid.FramesAcquired
+    if diskMode && isvalid(vid) && vid.DiskLoggerFrameCount < vid.FramesAcquired
         warning('convert_after_session:Logging', ...
             'The last movie may be incomplete (%d of %d frames written).', ...
             vid.DiskLoggerFrameCount, vid.FramesAcquired);

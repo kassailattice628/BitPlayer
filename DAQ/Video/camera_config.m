@@ -58,6 +58,12 @@ cfg.lock_exposure = true; % set Shutter/Gain/Exposure modes to Manual/Off
 % "Grayscale AVI"   : uncompressed 8 bit, ~3.5x larger than MJPEG Q90.
 cfg.profile = "Motion JPEG AVI";
 cfg.quality = 90;          % only for Motion JPEG AVI
+% When the movie is compressed and written (2026-12-16):
+%   true : frames are kept in memory during the trial and written right
+%          after it (write_trial_movie), so the Preview stays smooth while
+%          the trial is recorded (about 8 MB per trial in memory).
+%   false: written while recording (disk logging, as before 2026-12-16).
+cfg.write_after_trial = true;
 
 %% Strobe input (DAQ)
 cfg.strobe_ch = 1;          % column of CaptureData (ai0)
@@ -108,10 +114,12 @@ cfg.convert_bframes = [];          % [] = x264 default; 0 = no B-frames
 cfg.convert_after_session   = true;    % convert the Movie_N folder when the
                                          % session ends (DAQ STOP; main_loop ->
                                          % convert_after_session)
-cfg.convert_delete_original = false;   % true: delete each .avi once its .mp4
-                                         % passed the frame check. Keep false until
-                                         % avi and mp4 have been compared on
-                                         % sessions with stimuli.
+cfg.convert_delete_original = true;    % true: delete each .avi once its .mp4
+                                         % passed the frame check (same frame
+                                         % count). MATLAB's delete removes the
+                                         % file permanently (not to the Recycle
+                                         % Bin). 2026-12-16: true (was false).
+                                         % false keeps every .avi.
 cfg.ffmpeg         = 'ffmpeg';   % full path if ffmpeg is not on the PATH,
                                  % e.g. 'C:\ffmpeg\bin\ffmpeg.exe'
 

@@ -21,7 +21,18 @@ if strcmp(cfg.profile, "Motion JPEG AVI")
     logvid.Quality = cfg.quality;
 end
 
-imaq.vid.DiskLogger = logvid;
+if isfield(cfg, 'write_after_trial') && cfg.write_after_trial
+    % keep the frames in memory; write_trial_movie (main_loop) writes them
+    % after the trial, so the compression does not run during the trial
+    imaq.vid.LoggingMode = 'memory';
+    flushdata(imaq.vid);      % no frames left from earlier
+    imaq.logvid = logvid;
+else
+    imaq.vid.LoggingMode = 'disk';
+    imaq.vid.DiskLogger = logvid;
+    imaq.logvid = [];
+end
+imaq.n_logged = [];  % frames written (set by write_trial_movie)
 imaq.save_t0 = [];   % timer used by Saving.Movie (scanAvailableCallback_BP)
 
 end
