@@ -67,6 +67,13 @@ if ~Blank
             %p.stim1.Movespot_Spd_deg_per_sec = sobj.MoveSpd;
             p.stim1.Movespot_Direction_angle_deg = sobj.MoveDirection;
 
+        case 'Looming'
+            % Size and speed of this trial (2026-12-16). Before this date
+            % the spot ended at half of LoomingMaxSize (Make_LoomingSpot.m).
+            p.stim1.Looming_MaxSize_deg = sobj.LoomingMaxSize;
+            p.stim1.Looming_Spd_deg_per_sec = sobj.LoomingSpd;
+            p.stim1.Looming_max_diameter_pix = sobj.Looming_max_diameter_pix;
+
         case 'Static Bar'
             % Orientation (and length of the bar)
             p.stim1.Bar_Orientation_angle_deg = sobj.BarOrientation;
@@ -110,6 +117,9 @@ if ~Blank
             p.stim1.Coherence = sobj.CoherenceRDM;
             p.stim1.PatchSize_deg = sobj.Distance;
             p.stim1.DotSize_deg = sobj.dot_RDM_deg;
+            % coherent step each time a dot set is shown (3 flips), px;
+            % 2026-12-16 on (speed = MoveSpd; before: MoveSpd/3)
+            p.stim1.DotStep_pix = sobj.dot_RDM_step_pix;
 
         %{
         case 'Decode SC_v1'

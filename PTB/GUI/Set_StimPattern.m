@@ -265,9 +265,10 @@ switch value
         app.TemporalFreq.Enable = 'on';
         app.TemporalFreq_Label.Enable = 'on';
         app.TemporalFreq.Value = app.TemporalFreq.Items(3); %2Hz
+        Sync_freq_to_sobj(app);
         app.Direction.Enable = 'on';
         app.Direction_Label.Enable = 'on';
-        app.Size.Value = 40; %50deg
+        SizeChange(app, 40); %40deg (also sets sobj)
 
 
         app.MonitorDiv.Value = 4;
@@ -300,6 +301,7 @@ switch value
         app.TemporalFreq.Enable = 'on';
         app.TemporalFreq_Label.Enable = 'on';
         app.TemporalFreq.Value = app.TemporalFreq.Items(3); %2Hz
+        Sync_freq_to_sobj(app);
         app.Direction.Enable = 'on';
         app.Direction_Label.Enable = 'on';
         
@@ -324,7 +326,7 @@ switch value
         app.Divide.Value = 4;
         app.sobj.Div_grid = app.Divide.Value;
 
-        app.Size.Value = 20; %20deg
+        SizeChange(app, 20); %20deg (also sets sobj)
 
         app.ShapeDropDown.Value = 'Square';
         app.sobj.Shape = 'FillRect';
@@ -338,7 +340,7 @@ switch value
         app.ISI.Value = 4;
         app.sobj.ISI_sec = app.ISI.Value;
 
-        app.Size.Value = 20; %20deg
+        SizeChange(app, 20); %20deg (also sets sobj)
 
         app.ShapeDropDown.Value = 'Square';
         app.sobj.Shape = 'FillRect';
@@ -365,7 +367,8 @@ app.PositionOrderDropDown.Enable = 'on';
 % element defined in the 'Items' property」でクラッシュしていた
 % (2026-09-10発見。パターン固有の絞り込みより前に、常にフルリストへ
 % 戻しておく)。
-app.PositionOrderDropDown.Items = {'Random Matrix', 'Ordered Matrix', 'Fix Repeat', 'Concentric'};
+% 'Concentric' removed (not implemented, see gui_ini.m), 2026-12-16.
+app.PositionOrderDropDown.Items = {'Random Matrix', 'Ordered Matrix', 'Fix Repeat'};
 app.ShapeDropDown.Enable = 'on';
 
 app.Size.Enable = 'on';
@@ -423,11 +426,24 @@ app.Direction.Value = app.Direction.Items(11);
 
 app.MoveSpd.Items = {'5', '10', '20', '40'};
 app.MoveSpd.Value = app.MoveSpd.Items(2);
+% keep sobj equal to the GUI (setting .Value from code runs no callback;
+% 2026-12-16: e.g. Moving Spot showed 10 deg/s but used the old speed)
+app.sobj.MoveSpd = str2double(app.MoveSpd.Value);
+app.sobj.MoveSpd_i = find(strcmp(app.MoveSpd.Items, app.MoveSpd.Value));
 
 app.ShapeDropDown.Value = 'Circle';
 app.sobj.Shape = 'FillOval';
 
 app.CheckerboardButton.Enable = 'off';
+end
+
+%%
+function Sync_freq_to_sobj(app)
+% GUI values set from code -> sobj (no callback runs), 2026-12-16
+app.sobj.SpatialFreq = str2double(app.SpatialFreq.Value);
+app.sobj.SpatialFreq_i = find(strcmp(app.SpatialFreq.Items, app.SpatialFreq.Value));
+app.sobj.TemporalFreq = str2double(app.TemporalFreq.Value);
+app.sobj.TemporalFreq_i = find(strcmp(app.TemporalFreq.Items, app.TemporalFreq.Value));
 end
 
 %%

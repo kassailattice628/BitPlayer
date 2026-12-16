@@ -54,8 +54,15 @@ dot_size = Deg2Pix(sobj.dot_RDM_deg, sobj.MonitorDist, sobj.Pixelpitch);
 disp(dot_size)
 
 % speed
+% Each dot set is shown every n_set flips, so a coherent dot must move
+% n_set flips' worth of distance each time its set is shown.
+% 2026-12-16: it moved only one flip's worth, so the dots moved at 1/n_set
+% (= 1/3) of sobj.MoveSpd. Data recorded before this date: real speed =
+% MoveSpd/3.
 dot_speed_ppfs = Deg2Pix(sobj.MoveSpd, sobj.MonitorDist,...
-    sobj.Pixelpitch) / sobj.FrameRate;
+    sobj.Pixelpitch) * sobj.MonitorInterval;     % pixels per flip
+dot_step_pix = dot_speed_ppfs * n_set;           % per showing of a set
+sobj.dot_RDM_step_pix = dot_step_pix;
 
 %%
 % the number of coherent/incohenret dots
@@ -76,8 +83,10 @@ end
 
 motion_angle = deg2rad(sobj.MoveDirection); % Coherent moving direction
 
-cs_motion = [cos(motion_angle), sin(motion_angle)];
-dxdy = [dot_speed_ppfs, dot_speed_ppfs] .* cs_motion;
+% 0 deg = rightward, 90 deg = upward, as Moving Bar (screen y points
+% down, hence -sin). 2026-12-16: was +sin, i.e. 90 deg = downward.
+cs_motion = [cos(motion_angle), -sin(motion_angle)];
+dxdy = [dot_step_pix, dot_step_pix] .* cs_motion;
 
 %Stim duration = the number of flips.
 i_flip = 1:n_set;
@@ -95,12 +104,13 @@ i_flip = i_flip(1:sobj.FlipNum);
 Screen('FillRect', sobj.wPtr, 255, [0, sobj.RECT(4)-30, 30, sobj.RECT(4)]);
 Screen('DrawDots', sobj.wPtr, transpose(xy(:,:,1)),...
     dot_size, sobj.stimlumi, sobj.StimCenterPos, 1);
+% GUI update before the first flip (it runs during the delay and cannot
+% hold back the next flips; 2026-12-16, was right after the first flip)
+ShowStimInfo(sobj, INFO);
 % First flip
 [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
     Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
 vbl = sobj.vbl_2;
-ShowStimInfo(sobj, INFO);
-drawnow;
 
 % Moving flip
 for i_set = i_flip(2:end)

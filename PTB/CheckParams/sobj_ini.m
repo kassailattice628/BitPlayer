@@ -17,6 +17,16 @@ function sobj = sobj_ini
 %Screen('NominalFrameRate', 1, 1) %--- 143.854
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+%% Random numbers (2026-12-16)
+% MATLAB starts every session with the same seed, so the "random" orders
+% (positions, directions, sizes, images ...) were the same after each
+% restart. Seed from the clock and keep the seed in sobj (saved with the
+% data): rng(sobj.RandSeed) reproduces the session's random orders.
+rng('shuffle');
+rs = rng;
+sobj.RandSeed = rs.Seed;
+fprintf('Random seed of this session: %d\n', sobj.RandSeed);
+
 %% Get monitor info
 %sobj.MP = get(0, 'MonitorPosition'); %position matrix for malti monitors
 AssertOpenGL;

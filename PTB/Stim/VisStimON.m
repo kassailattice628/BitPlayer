@@ -137,11 +137,12 @@ if n_blankloop > app.Blankloop.Value
             Screen('DrawTexture', sobj.wPtr, im_tex, [], tex_pos(1,:), -sobj.MoveDirection)
 
             %First flip
+            % GUI update before the first flip (it runs during the delay and cannot
+            % hold back the next flips; 2026-12-16, was right after the first flip)
+            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
             [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                 Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
             vbl = sobj.vbl_2;
-            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
-            drawnow;
 
             %Mvoing flips
             for i = 2:flipnum
@@ -153,6 +154,7 @@ if n_blankloop > app.Blankloop.Value
 
             %Stim OFF
             sobj = MovingStim_off(sobj, app.StiminfoTextArea, vbl);
+            Screen('Close', im_tex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
 
         case 'Moving Spot'
             %Stim position
@@ -172,11 +174,12 @@ if n_blankloop > app.Blankloop.Value
             Screen(sobj.Shape, sobj.wPtr, sobj.stimlumi, Spot_position(1,:));
 
             %First flip
+            % GUI update before the first flip (it runs during the delay and cannot
+            % hold back the next flips; 2026-12-16, was right after the first flip)
+            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
             [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                 Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
             vbl = sobj.vbl_2;
-            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
-            drawnow;
 
             %Mvoing flips
             for i = 2:flipnum
@@ -214,6 +217,7 @@ if n_blankloop > app.Blankloop.Value
             Screen('DrawTexture', sobj.wPtr, im_tex, [], tex_pos, - sobj.BarOrientation);
             [sobj.vbl_2, sobj.BeamposON, sobj.vbl_3, sobj.BeamposOFF] =...
                 Stim_spot2(sobj, app.StiminfoTextArea);
+            Screen('Close', im_tex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
 
         case 'Looming'
             %Stim position
@@ -222,6 +226,8 @@ if n_blankloop > app.Blankloop.Value
 
             flipnum = round(sobj.MovingDuration/sobj.MonitorInterval);
             Spot_i = Make_LoomingSpot(flipnum, sobj);
+            % final diameter actually drawn (saved by Get_ParamsSave)
+            sobj.Looming_max_diameter_pix = Spot_i(end,3) - Spot_i(end,1);
 
             %prepare 1st %%%%%%%%%%%%%%%%%
             [sobj.vbl_1, sobj.onset, sobj.flipend] = Prep_delay(sobj);
@@ -229,11 +235,12 @@ if n_blankloop > app.Blankloop.Value
 
             %First flip
             Screen(sobj.Shape, sobj.wPtr, sobj.stimlumi, Spot_i(1,:));
+            % GUI update before the first flip (it runs during the delay and cannot
+            % hold back the next flips; 2026-12-16, was right after the first flip)
+            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
             [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                 Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
             vbl = sobj.vbl_2;
-            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
-            drawnow;
 
             %Mvoing flips
             for i = 2:flipnum
@@ -275,11 +282,12 @@ if n_blankloop > app.Blankloop.Value
             Screen('DrawTexture', sobj.wPtr, gratingtex, [], stimRect, angle,...
                 [], [], [lumi, lumi, lumi], [], [], [0, cycles_per_pix, sobj.GratingContrast, 0]);
 
+            % GUI update before the first flip (it runs during the delay and cannot
+            % hold back the next flips; 2026-12-16, was right after the first flip)
+            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
             [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                 Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
             vbl = sobj.vbl_2;
-            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
-            drawnow;
 
             %Grating stimuli
             for count = 2:sobj.FlipNum
@@ -294,6 +302,7 @@ if n_blankloop > app.Blankloop.Value
 
             %Stim OFF
             sobj = MovingStim_off(sobj, app.StiminfoTextArea, vbl);
+            Screen('Close', gratingtex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
 
 
         case 'Gabor'
@@ -334,11 +343,12 @@ if n_blankloop > app.Blankloop.Value
                 [0, cycles_per_pix, sigma, contrast, 1, 0, 0, 0]);
 
 
+            % GUI update before the first flip (it runs during the delay and cannot
+            % hold back the next flips; 2026-12-16, was right after the first flip)
+            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
             [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                 Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
             vbl = sobj.vbl_2;
-            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
-            drawnow;
 
             %Grating stimuli
             for count = 2:sobj.FlipNum
@@ -354,6 +364,7 @@ if n_blankloop > app.Blankloop.Value
 
             %Stim OFF
             sobj = MovingStim_off(sobj, app.StiminfoTextArea, vbl);
+            Screen('Close', gratingtex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
 
 
         case 'Image Presentation'
@@ -409,6 +420,7 @@ if n_blankloop > app.Blankloop.Value
             [sobj.vbl_3, ~, ~, ~, sobj.BeamposOFF] = ...
                 Screen('Flip', sobj.wPtr, vbl + 0.2);
             ResetStimInfo(app.StiminfoTextArea);
+            Screen('Close', imgtex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
 
         case 'Random Dot Motion'
             %Stim center position
@@ -599,10 +611,12 @@ if n_blankloop > app.Blankloop.Value
                 Screen('FillRect', sobj.wPtr, 255, [0, sobj.RECT(4)-30, 30, sobj.RECT(4)]);
 
                 %Flip (Stim ON)
+                % GUI update before the first flip (it runs during the delay and cannot
+                % hold back the next flips; 2026-12-16, was right after the first flip)
+                ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
                 [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                         Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
                 vbl=sobj.vbl_2;
-                ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
 
                 %Flashing ON/OFF
                 if app.FlashButton.Value
@@ -631,6 +645,7 @@ if n_blankloop > app.Blankloop.Value
                     Screen('Flip', sobj.wPtr, sobj.vbl_2 + sobj.Duration_sec);
 
                 ResetStimInfo(app.StiminfoTextArea);
+                Screen('Close', imgtex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
             end
 
         case 'Decode test'
@@ -659,10 +674,12 @@ if n_blankloop > app.Blankloop.Value
                 Screen('FillRect', sobj.wPtr, 255, [0, sobj.RECT(4)-30, 30, sobj.RECT(4)]);
                 
                 %Flip (Stim ON)
+                % GUI update before the first flip (it runs during the delay and cannot
+                % hold back the next flips; 2026-12-16, was right after the first flip)
+                ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
                 [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                     Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);                
                 vbl = sobj.vbl_2;
-                ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
 
 
                 %Flashing ON/OFF
@@ -728,10 +745,12 @@ if n_blankloop > app.Blankloop.Value
                 Screen('DrawTexture', sobj.wPtr, imgtex, [], stimRect, [], [], [], [sobj.stimlumi, sobj.stimlumi, sobj.stimlumi]);
 
                 %Flip (Stim ON)
+                % GUI update before the first flip (it runs during the delay and cannot
+                % hold back the next flips; 2026-12-16, was right after the first flip)
+                ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
                 [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                     Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);                
                 vbl = sobj.vbl_2;
-                ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
 
                 %Flashing ON/OFF
                 if app.FlashButton.Value
@@ -743,7 +762,9 @@ if n_blankloop > app.Blankloop.Value
 
                         %Prepare next stim + photosensor
                         Screen('FillRect', sobj.wPtr, 255, [0, sobj.RECT(4)-30, 30, sobj.RECT(4)]);
-                        Screen('DrawTexture', sobj.wPtr, imgtex, [], stimRect);
+                        % same luminance as the first presentation
+                        % (2026-12-16: was drawn at full brightness)
+                        Screen('DrawTexture', sobj.wPtr, imgtex, [], stimRect, [], [], [], [sobj.stimlumi, sobj.stimlumi, sobj.stimlumi]);
                         vbl = Screen('Flip', sobj.wPtr, vbl + 0.2);
                     end
                 end
@@ -756,6 +777,7 @@ if n_blankloop > app.Blankloop.Value
                     Screen('Flip', sobj.wPtr, sobj.vbl_2 + sobj.Duration_sec);
                 
                 ResetStimInfo(app.StiminfoTextArea);
+                Screen('Close', imgtex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
             end
         
         case  {'ImageNet NoiseCorr'}
@@ -790,10 +812,12 @@ if n_blankloop > app.Blankloop.Value
             Screen('DrawTexture', sobj.wPtr, imgtex, [], stimRect, [], [], [], [sobj.stimlumi, sobj.stimlumi, sobj.stimlumi]);
 
             %Flip (Stim ON)
+            % GUI update before the first flip (it runs during the delay and cannot
+            % hold back the next flips; 2026-12-16, was right after the first flip)
+            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
             [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
                 Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
             vbl = sobj.vbl_2;
-            ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
 
             %Flashing ON/OFF
             if app.FlashButton.Value
@@ -805,7 +829,9 @@ if n_blankloop > app.Blankloop.Value
 
                     %Prepare next stim + photosensor
                     Screen('FillRect', sobj.wPtr, 255, [0, sobj.RECT(4)-30, 30, sobj.RECT(4)]);
-                    Screen('DrawTexture', sobj.wPtr, imgtex, [], stimRect);
+                    % same luminance as the first presentation
+                    % (2026-12-16: was drawn at full brightness)
+                    Screen('DrawTexture', sobj.wPtr, imgtex, [], stimRect, [], [], [], [sobj.stimlumi, sobj.stimlumi, sobj.stimlumi]);
                     vbl = Screen('Flip', sobj.wPtr, vbl + 0.2);
                 end
             end
@@ -818,6 +844,7 @@ if n_blankloop > app.Blankloop.Value
                 Screen('Flip', sobj.wPtr, sobj.vbl_2 + sobj.Duration_sec);
 
             ResetStimInfo(app.StiminfoTextArea);
+            Screen('Close', imgtex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
     end
 
 else
@@ -917,11 +944,12 @@ app.sobj = sobj;
         Screen('DrawTexture', sobj.wPtr, im_tex, [], tex_pos(1,:), -sobj.MoveDirection)
 
         %First flip
+        % GUI update before the first flip (it runs during the delay and cannot
+        % hold back the next flips; 2026-12-16, was right after the first flip)
+        ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
         [sobj.vbl_2, ~, ~, ~, sobj.BeamposON] = ...
             Screen('Flip', sobj.wPtr, sobj.vbl_1 + sobj.Delay_sec);
         vbl = sobj.vbl_2;
-        ShowStimInfo(sobj, app.StiminfoTextArea, app.Blankloop.Value);
-        drawnow;
 
         %Mvoing flips
         for i_flips = 2:flipnum
@@ -933,6 +961,7 @@ app.sobj = sobj;
 
         %Stim OFF
         sobj = MovingStim_off(sobj, app.StiminfoTextArea, vbl);
+        Screen('Close', im_tex); % free the texture (2026-12-16: never closed -> GPU memory grew every trial)
     end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

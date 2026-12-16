@@ -51,8 +51,11 @@ switch mode
         sobj.StimCenterPos = sobj.CenterPos_list(ref_pos,:);
 
     case 'Concentric'
-        sobj.index_center_in_mat = sobj.FixPos;
-        sobj.StimCenterPos
+        % Not implemented (no position was set, so the trial stopped
+        % later with an unclear error). Removed from the GUI list on
+        % 2026-12-16; stop here with a clear message if it still comes.
+        error('Set_StimPos_Spot:Concentric', ...
+            'Position mode ''Concentric'' is not implemented. Use Random Matrix, Ordered Matrix or Fix Repeat.');
         %Concentric Distance
         %Concentric Angle
 

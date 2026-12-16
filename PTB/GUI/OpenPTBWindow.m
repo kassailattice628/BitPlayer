@@ -1,5 +1,11 @@
 function OpenPTBWindow(app)
 
+% Close PTB (BitPlayer_ptb.mlapp) deletes the serial port as well
+% (app.SerPort = []), so after Close -> Open PTB the next PTB START
+% stopped at setRTS. Open it again here in that case (2026-12-16). At
+% start-up sobj has no wPtr yet and the app makes the port itself.
+reopenPort = isfield(app.sobj, 'wPtr') && isempty(app.SerPort);
+
 sobj = app.sobj;
 
 [sobj.wPtr, sobj.RECT] = PsychImaging('OpenWindow', 1, sobj.bgcol);
@@ -24,5 +30,12 @@ end
 
 
 app.sobj = sobj;
+
+if reopenPort
+    % same port and settings as startupFcn of BitPlayer_ptb.mlapp
+    app.SerPort = serialport('/dev/ttyUSB0', 9600);
+    setRTS(app.SerPort, false)   % false: not ready (DAQ waits)
+    disp('Serial port opened again (/dev/ttyUSB0).')
+end
 
 end
