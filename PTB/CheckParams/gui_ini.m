@@ -97,7 +97,8 @@ app.Direction.Value = app.Direction.Items(1);
 app.MoveSpd.Value = app.MoveSpd.Items(2);
 
 app.TemporalFreq.Value = app.TemporalFreq.Items(3);
-app.SpatialFreq.Value = app.SpatialFreq.Items(1);
+app.SpatialFreq.Value = app.SpatialFreq.Items{app.sobj.SpatialFreq_i}; % 0.08 cpd
+% (2026-12-16: was Items(1) = 0.01 while the stimulus used 0.08)
 
 app.BarOrientation.Value = app.BarOrientation.Items(1);
 
@@ -109,4 +110,20 @@ app.DotDensity.Value = app.sobj.DotDensity * 100;
 app.Coherence.Value = app.Coherence.Items(1);
 
 app.ConcentricDirection.Value = app.ConcentricDirection.Items(1);
+
+% Setting .Value from code does not run the ValueChanged callbacks, so
+% copy the values shown in the GUI into sobj here (2026-12-16), so that
+% the stimulus always uses what the GUI shows.
+Sync_dropdowns_to_sobj(app);
+end
+
+function Sync_dropdowns_to_sobj(app)
+app.sobj.MoveSpd = str2double(app.MoveSpd.Value);
+app.sobj.MoveSpd_i = find(strcmp(app.MoveSpd.Items, app.MoveSpd.Value));
+app.sobj.TemporalFreq = str2double(app.TemporalFreq.Value);
+app.sobj.TemporalFreq_i = find(strcmp(app.TemporalFreq.Items, app.TemporalFreq.Value));
+app.sobj.SpatialFreq = str2double(app.SpatialFreq.Value);
+app.sobj.SpatialFreq_i = find(strcmp(app.SpatialFreq.Items, app.SpatialFreq.Value));
+app.sobj.LoomingSpd = str2double(app.LoomingSpd.Value);
+app.sobj.LoomingSpd_i = find(strcmp(app.LoomingSpd.Items, app.LoomingSpd.Value));
 end

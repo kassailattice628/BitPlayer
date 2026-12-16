@@ -51,6 +51,11 @@ maxK = p.Results.MaxK;
 maxAttempts = p.Results.MaxAttempts;
 seed = p.Results.Seed;
 
+% Fixed seed for this schedule only: the global random generator is put
+% back when this function returns (2026-12-16; rng(seed) alone reset it
+% for every later rand/randperm of the MATLAB session).
+prev_rng = rng;
+restore_rng = onCleanup(@() rng(prev_rng)); %#ok<NASGU>
 rng(seed);
 Lext = L + 2*pad;
 

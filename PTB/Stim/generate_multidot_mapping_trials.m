@@ -39,6 +39,11 @@ parse(p, varargin{:});
 targetCap = p.Results.TargetCap;
 seed = p.Results.Seed;
 
+% Fixed seed for this schedule only: the global random generator is put
+% back when this function returns (2026-12-16; rng(seed) alone reset it
+% for every later rand/randperm of the MATLAB session).
+prev_rng = rng;
+restore_rng = onCleanup(@() rng(prev_rng)); %#ok<NASGU>
 rng(seed);
 % [N x N] 全ペア距離 (Statistics and Machine Learning Toolboxのpdist/
 % squareformには依存せず、基本演算だけで計算する)
