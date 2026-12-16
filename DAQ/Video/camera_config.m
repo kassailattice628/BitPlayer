@@ -68,7 +68,12 @@ cfg.write_after_trial = true;
 %% Strobe input (DAQ)
 cfg.strobe_ch = 1;          % column of CaptureData (ai0)
 cfg.strobe_threshold = 2.9; % V; exposure when the signal is BELOW this
-cfg.burst_gap_ms = 20;      % a gap longer than this ends the burst
+cfg.burst_gap_ms = 12;      % a gap longer than this ends the burst.
+                            % Frame interval 5 ms; the first interval after
+                            % the trigger (7.5-10 ms) is not tested.
+                            % 2026-12-16: was 20; with the movie written
+                            % after the trial the gap after the burst can
+                            % be 19 ms (measured 19-79 ms, Preview ON).
 
 %% Photo sensor (stimulus onset)
 cfg.photo_ch = 3;           % column of CaptureData (ai2)
