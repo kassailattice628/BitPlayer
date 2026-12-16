@@ -21,7 +21,6 @@ gui = app.PTBSTARTButton;
 
 %Save data
 ParamsSave = {};
-mfile = []; %matfile handle for per-trial (incremental) save
 
 n_blankloop = 1;%%% need to change %%%
 n_in_loop = 1;
@@ -71,17 +70,15 @@ while 1
         end
         ParamsSave{1, n_in_loop} = Get_ParamsSave(app.sobj, blank); %#ok<AGROW>
 
+        t_end = tic;   % ISI is counted from here (the save is part of it)
+
         %%%%% Save this trial to disk immediately (per-trial save) %%%%%
         %  Even if the DAQ/serial link or MainLoop is aborted before the
         %  session finishes normally, trials saved up to this point are
         %  not lost.
         if app.SAVEONButton.Value
             try
-                if isempty(mfile) || ~strcmp(mfile.Properties.Source, app.sobj.FileName)
-                    mfile = matfile(app.sobj.FileName, 'Writable', true);
-                end
-                mfile.sobj = app.sobj;
-                mfile.ParamsSave = ParamsSave;
+                save_ptb_file(app.sobj.FileName, app.sobj, ParamsSave);
             catch ME
                 warning('MainLoop:SaveFailed', ...
                     'Trial #%d could not be saved to disk (%s). Will retry next trial.', ...
@@ -89,8 +86,8 @@ while 1
             end
         end
 
-        %%%%% ISI
-        pause(app.ISI.Value)
+        %%%%% ISI (minus the time the save took)
+        pause(max(0, app.ISI.Value - toc(t_end)))
         % Ready to start DAQ -- but only if STOP was not pressed during
         % this trial (PTBSTOPButton sets RTS false; setting it true here
         % again would let the DAQ keep running without stimuli).
@@ -140,11 +137,7 @@ sobj.n_in_loop = n_in_loop - 1;
 if app.SAVEONButton.Value
     disp('Saving ...')
     try
-        if isempty(mfile) || ~strcmp(mfile.Properties.Source, app.sobj.FileName)
-            mfile = matfile(app.sobj.FileName, 'Writable', true);
-        end
-        mfile.sobj = sobj;
-        mfile.ParamsSave = ParamsSave;
+        save_ptb_file(app.sobj.FileName, sobj, ParamsSave);
         fprintf('Done. \n Save as: %s\n', app.sobj.FileName)
     catch ME
         warning('MainLoop:SaveFailed', ...
@@ -159,6 +152,21 @@ if app.SAVEONButton.Value
     app.SAVEOFFButton.Enable = "off";
 end
 
-clear mfile %release the file handle
+end
 
+%%%%%%%%%%
+function save_ptb_file(fname, sobj, ParamsSave) %#ok<INUSD>
+% Write sobj and ParamsSave to fname (a normal -v7 .mat, read with load).
+%
+% 2026-12-16: was matfile (-v7.3) with the whole ParamsSave assigned again
+% after every trial; an HDF5 file need not reuse the space of a replaced
+% variable, so the file and the write time can grow with the trial count.
+% Now the whole file is written each trial (small: a few numbers and names
+% per trial), first to a temporary file that is then renamed, so the
+% .mat on disk is always a complete file, also if MATLAB stops during the
+% write. The temporary name does not end in .mat, so UpdateSaveFileName
+% does not count it.
+tmp = [fname, '.saving'];
+save(tmp, 'sobj', 'ParamsSave', '-v7', '-mat');
+movefile(tmp, fname, 'f');
 end
