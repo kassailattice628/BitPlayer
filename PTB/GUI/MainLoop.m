@@ -21,6 +21,9 @@ gui = app.PTBSTARTButton;
 
 %Save data
 ParamsSave = {};
+sobj_last = [];         % sobj of the last trial (what the file must hold)
+save_pending = false;   % true when the last per-trial save failed
+saved_any = false;      % at least one per-trial save succeeded
 
 n_blankloop = 1;%%% need to change %%%
 n_in_loop = 1;
@@ -76,10 +79,14 @@ while 1
         %  Even if the DAQ/serial link or MainLoop is aborted before the
         %  session finishes normally, trials saved up to this point are
         %  not lost.
+        sobj_last = app.sobj;
         if app.SAVEONButton.Value
             try
-                save_ptb_file(app.sobj.FileName, app.sobj, ParamsSave);
+                save_ptb_file(sobj_last.FileName, sobj_last, ParamsSave);
+                save_pending = false;
+                saved_any = true;
             catch ME
+                save_pending = true;
                 warning('MainLoop:SaveFailed', ...
                     'Trial #%d could not be saved to disk (%s). Will retry next trial.', ...
                     n_in_loop, ME.message);
@@ -129,20 +136,28 @@ if ~app.StandAloneModeButton.Value
     end
 end
 
-sobj = app.sobj;
-sobj.n_in_loop = n_in_loop - 1;
-
-
-%% When SAVE is ON, parameters are saved as .mat
+%% When SAVE is ON
+% Every trial is already on disk (per-trial save above), with the sobj of
+% that trial. Write again only if the last per-trial save failed, and with
+% the sobj of the last trial: app.sobj may have been changed in the GUI
+% after the last trial, and a session without trials writes no file
+% (2026-12-16; before, the file was always written again here with
+% app.sobj).
 if app.SAVEONButton.Value
-    disp('Saving ...')
-    try
-        save_ptb_file(app.sobj.FileName, sobj, ParamsSave);
-        fprintf('Done. \n Save as: %s\n', app.sobj.FileName)
-    catch ME
-        warning('MainLoop:SaveFailed', ...
-            'Final save failed (%s). Trials already written per-trial should still be on disk at: %s', ...
-            ME.message, app.sobj.FileName);
+    if save_pending && ~isempty(sobj_last)
+        disp('Saving again (the last per-trial save had failed) ...')
+        try
+            save_ptb_file(sobj_last.FileName, sobj_last, ParamsSave);
+            fprintf('Done. \n Save as: %s\n', sobj_last.FileName)
+        catch ME
+            warning('MainLoop:SaveFailed', ...
+                'Final save failed (%s). Trials written before the failure are in: %s', ...
+                ME.message, sobj_last.FileName);
+        end
+    elseif saved_any
+        fprintf('Saved: %s (%d trials)\n', sobj_last.FileName, n_in_loop - 1);
+    elseif isempty(sobj_last)
+        disp('No trial was run: nothing saved.')
     end
 
     %SAVE Button
