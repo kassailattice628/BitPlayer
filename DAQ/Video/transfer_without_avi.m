@@ -45,6 +45,14 @@ function T = transfer_without_avi(src, dst, opts)
 % copy, a list-only robocopy (/L) checks that nothing is left; only then
 % is the folder written to the history.
 %
+% Progress (2026-12-16): before copying, the files still to copy are
+% counted (as robocopy decides: missing on dst, other size, or newer in
+% src). They are then copied in groups of up to 50 files, and after each
+% group the Command Window shows the files and MB done, the speed and the
+% time left, e.g.
+%   [1/2] 20261216Camera: 412 files, 286.4 MB to copy
+%      35% 100/412 files, 101.2/286.4 MB, 4.1 MB/s, about 45 s left
+%
 % Log: <src>\transfer_log.txt (robocopy output, appended).
 %
 % The .avi files can be deleted afterwards (only those whose .mp4 passed
@@ -140,9 +148,8 @@ for k = 1:numel(send)
     n = send{k};
     s = fullfile(src, n);
     t = fullfile(dst, n);
-    fprintf('[%d/%d] %s ...\n', k, numel(send), n);
     t0 = tic;
-    st = system(sprintf('robocopy "%s" "%s" %s /NJH /NDL /NFL /LOG+:"%s"', s, t, copyOpts, logFile));
+    st = copy_with_progress(s, t, sprintf('[%d/%d] %s', k, numel(send), n), logFile);
     % check: nothing left to copy (bit 1 = files would be copied, >= 8 = errors)
     [st2, out] = system(sprintf('robocopy "%s" "%s" %s /L /NJH /NJS /NDL', s, t, copyOpts));
     ok = st < 8 && st2 < 8 && bitand(st2, 1) == 0;
@@ -164,6 +171,99 @@ fprintf('Done: %d sent, %d failed. History: %s\n', ...
 end
 
 %% ------------------------------------------------------------------
+function st = copy_with_progress(s, t, label, logFile)
+% Copy the files of folder s (and its subfolders) to t, without *.avi
+% and *.tmp.mp4, in groups of up to 50 files, printing the progress.
+% Returns the highest robocopy exit code (>= 8: error).
+groupSize = 50;
+fileOpts = '/XO /R:1 /W:1 /NP /FFT /NJH /NJS /NDL /NFL';
+
+F = files_to_copy(s, t);
+totalMB = sum([F.bytes]) / 1e6;
+nTotal = numel(F);
+if nTotal == 0
+    fprintf('%s: nothing new to copy\n', label);
+    st = 0;
+    return
+end
+fprintf('%s: %d files, %.1f MB to copy\n', label, nTotal, totalMB);
+
+st = 0;
+t0 = tic;
+nDone = 0;
+mbDone = 0;
+tLast = -inf;
+dirs = unique({F.rel});
+for i = 1:numel(dirs)
+    G = F(strcmp({F.rel}, dirs{i}));
+    sd = fullfile(s, dirs{i});
+    td = fullfile(t, dirs{i});
+    for j = 1:groupSize:numel(G)
+        g = G(j:min(j + groupSize - 1, numel(G)));
+        names = sprintf(' "%s"', g.name);
+        stj = system(sprintf('robocopy "%s" "%s"%s %s /LOG+:"%s"', ...
+            trim_sep(sd), trim_sep(td), names, fileOpts, logFile));
+        st = max(st, stj);
+        nDone = nDone + numel(g);
+        mbDone = mbDone + sum([g.bytes]) / 1e6;
+        el = toc(t0);
+        % one line at most every 2 s (and always the last one)
+        if el - tLast >= 2 || nDone == nTotal
+            tLast = el;
+            speed = mbDone / max(el, eps);
+            if nDone < nTotal && speed > 0
+                left = sprintf(', about %.0f s left', (totalMB - mbDone) / speed);
+            else
+                left = '';
+            end
+            fprintf('   %3.0f%% %d/%d files, %.1f/%.1f MB, %.1f MB/s%s\n', ...
+                100 * mbDone / max(totalMB, eps), nDone, nTotal, ...
+                mbDone, totalMB, speed, left);
+        end
+    end
+end
+end
+
+function F = files_to_copy(s, t)
+% Files under s that robocopy would copy (no *.avi, *.tmp.mp4): missing
+% on t, another size, or newer in s by more than 2 s (/FFT, /XO).
+% t is listed once (one network listing, not one per file).
+L = list_files(s);
+D = list_files(t);
+dstKey = strcat({D.rel}, '|', {D.name});
+F = struct('rel', {}, 'name', {}, 'bytes', {});
+for i = 1:numel(L)
+    nm = L(i).name;
+    if endsWith(lower(nm), '.avi') || endsWith(lower(nm), '.tmp.mp4')
+        continue
+    end
+    j = find(strcmpi(dstKey, [L(i).rel, '|', nm]), 1);
+    if ~isempty(j)
+        same = D(j).bytes == L(i).bytes && L(i).datenum <= D(j).datenum + 2 / 86400;
+        newerOnDst = L(i).datenum < D(j).datenum - 2 / 86400;
+        if same || newerOnDst
+            continue   % already there, or newer there (/XO never overwrites)
+        end
+    end
+    F(end + 1) = struct('rel', L(i).rel, 'name', nm, 'bytes', L(i).bytes); %#ok<AGROW>
+end
+end
+
+function L = list_files(root)
+% all files under root, with the folder relative to root (rel)
+L = struct('rel', {}, 'name', {}, 'bytes', {}, 'datenum', {});
+if ~isfolder(root)
+    return
+end
+d = dir(fullfile(root, '**', '*'));
+d = d(~[d.isdir]);
+for i = 1:numel(d)
+    rel = regexprep(d(i).folder(numel(root) + 1:end), '^[\\/]', '');
+    L(end + 1) = struct('rel', rel, 'name', d(i).name, ...
+        'bytes', d(i).bytes, 'datenum', d(i).datenum); %#ok<AGROW>
+end
+end
+
 function names = read_history(f)
 names = {};
 if isfile(f)
