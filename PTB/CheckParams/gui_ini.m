@@ -25,8 +25,10 @@ app.PatternDropDown.Items =...
 %   '2 points', 'Black & White', 'Mouse Cursor'
     };
 
+% 'Concentric' is not offered: it was never implemented in
+% Set_StimPos_Spot (no stimulus position -> error), 2026-12-16.
 app.PositionOrderDropDown.Items =...
-    {'Random Matrix', 'Ordered Matrix', 'Fix Repeat', 'Concentric'};
+    {'Random Matrix', 'Ordered Matrix', 'Fix Repeat'};
 
 app.ShapeDropDown.Items =...
     {'Circle', 'Square'};

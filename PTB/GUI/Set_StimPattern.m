@@ -365,7 +365,8 @@ app.PositionOrderDropDown.Enable = 'on';
 % element defined in the 'Items' property」でクラッシュしていた
 % (2026-09-10発見。パターン固有の絞り込みより前に、常にフルリストへ
 % 戻しておく)。
-app.PositionOrderDropDown.Items = {'Random Matrix', 'Ordered Matrix', 'Fix Repeat', 'Concentric'};
+% 'Concentric' removed (not implemented, see gui_ini.m), 2026-12-16.
+app.PositionOrderDropDown.Items = {'Random Matrix', 'Ordered Matrix', 'Fix Repeat'};
 app.ShapeDropDown.Enable = 'on';
 
 app.Size.Enable = 'on';
