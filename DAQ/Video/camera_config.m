@@ -30,6 +30,8 @@ cfg.format = "F7_Mono8_960x600_Mode1";   % Mode1 = 2x2 binning
 % open eye is about 175 x 150 px at ~22 um/px).
 cfg.roi_default  = [204 216 224 184];   % centred on the old [236 232 160 152]
 cfg.roi_min_size = [220 180];           % [width height], px
+cfg.focus_after_roi = true;             % Adjust ROI opens the Focus aid
+                                        % (imaq_focus_aid) afterwards
 cfg.roi_step     = 8;                   % px; offsets and sizes are rounded
                                         % to this before they are sent to
                                         % the camera (the camera may still

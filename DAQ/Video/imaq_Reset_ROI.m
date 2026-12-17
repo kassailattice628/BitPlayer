@@ -9,6 +9,8 @@ function imaq_Reset_ROI(app)
 %    (imaq_Reset_Video -> imaq_apply_roi), saves the value the camera
 %    actually uses with setpref, and does the camera warm-up.
 %    "Cancel" keeps the previous ROI.
+% 4. Then the Focus aid opens (imaq_focus_aid), for the focus of the
+%    pupil; close it with q. cfg.focus_after_roi = false turns this off.
 %
 % Also callable from the Command Window, after the Debug button has put
 % "app" in the base workspace:   imaq_Reset_ROI(app)
@@ -137,6 +139,15 @@ showSize();
             warning('imaq_Reset_ROI:Restore', ...
                 ['Camera settings not restored after the ROI window (%s). ', ...
                 'Turn the camera OFF and ON again before recording.'], ME.message);
+            return
+        end
+        % Focus of the pupil, with the new ROI (2026-12-17)
+        if ~isfield(cfg, 'focus_after_roi') || cfg.focus_after_roi
+            try
+                imaq_focus_aid(app);
+            catch ME
+                warning('imaq_Reset_ROI:Focus', 'Focus aid not opened (%s).', ME.message);
+            end
         end
     end
 end

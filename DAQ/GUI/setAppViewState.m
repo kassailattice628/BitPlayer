@@ -12,6 +12,7 @@ switch state
         app.DAQSTARTButton.Enable = 'off';
         app.StandAloneModeButton.Enable = 'off';
         app.CameraButton.Enable = 'off';
+        app.VideoConfigButton.Enable = 'off';
         app.TTLSwitch.Enable = 'off';
 
     case 'Ready'
@@ -40,6 +41,7 @@ switch state
     case 'CameraON'
         app.AdujstROIButton.Enable = 'on';
         app.CameraPreviewButton.Enable = 'on';
+        app.VideoConfigButton.Enable = 'on';
         
         if app.saveON
             app.CameraSave.Enable = 'on';
@@ -63,5 +65,6 @@ switch state
         app.VideoFrameRate.Enable = 'off';
         app.CameraButton.Text = 'Camera OFF';
         app.CameraButton.BackgroundColor = [.96, .96, .96];
+        app.VideoConfigButton.Enable = 'off';
 
 end
