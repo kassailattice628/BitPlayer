@@ -96,11 +96,28 @@ else
     end
 
     %% Eye data source: camera (AI0 = strobe) or iRec (AI0/AI1 = pupil X/Y)
-    [isCam, why] = Is_camera_session(recobj, SaveData);
+    % The pupil results are optional: without them (or when they cannot
+    % be read) the daq data open as usual and the raw AI channels are shown.
+    try
+        [isCam, why] = Is_camera_session(recobj, SaveData);
+    catch ME
+        isCam = true;
+        why = ['detection failed: ', ME.message];
+    end
     if isCam
         mainvar.EyeSource = 'camera';
-        [mainvar.pupil_file, mainvar.dirname_movie, msg] = ...
-            Find_pupil_session(mainvar, recobj, f);
+        mainvar.pupil_file = '';
+        mainvar.dirname_movie = '';
+        if Pupil_pref('UsePupil')
+            try
+                [mainvar.pupil_file, mainvar.dirname_movie, msg] = ...
+                    Find_pupil_session(mainvar, recobj, f, Pupil_pref('AskPupilFile'));
+            catch ME
+                msg = ['Pupil results not loaded (', ME.message, ').'];
+            end
+        else
+            msg = 'Pupil results not used (setpref UsePupil = false).';
+        end
         fprintf('Eye: camera (%s).\n%s\n', why, msg);
     else
         mainvar.EyeSource = 'irec';

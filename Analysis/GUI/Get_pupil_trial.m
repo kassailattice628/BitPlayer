@@ -13,13 +13,17 @@ function P = Get_pupil_trial(pupil_file, n)
 %
 % The file is read once and kept (reloaded when the file changes).
 
-persistent S file stamp
+persistent S file stamp bad
 P = [];
 if isempty(pupil_file) || ~isfile(pupil_file)
     return
 end
 info = dir(pupil_file);
+if isequal(bad, {pupil_file, info.datenum})
+    return      % already failed; warned once
+end
 if isempty(S) || ~strcmp(file, pupil_file) || ~isequal(stamp, info.datenum)
+  try
     S = load(pupil_file);
     file = pupil_file;
     stamp = info.datenum;
@@ -42,6 +46,13 @@ if isempty(S) || ~strcmp(file, pupil_file) || ~isequal(stamp, info.datenum)
             end
         end
     end
+  catch ME
+    warning('Get_pupil_trial:Read', ...
+        'Cannot use %s (%s). Showing raw AI channels.', pupil_file, ME.message);
+    S = []; file = ''; stamp = [];
+    bad = {pupil_file, info.datenum};
+    return
+  end
 end
 
 row = find(S.trial_num == n, 1);

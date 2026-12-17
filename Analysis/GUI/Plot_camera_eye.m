@@ -23,12 +23,18 @@ if numel(app.ParamsSave) >= n && isfield(app.ParamsSave{1,n}, 'stim1')
 end
 
 P = [];
-if isfield(app.mainvar, 'pupil_file')
-    P = Get_pupil_trial(app.mainvar.pupil_file, n);
+if isfield(app.mainvar, 'pupil_file') && ~isempty(app.mainvar.pupil_file)
+    try
+        P = Get_pupil_trial(app.mainvar.pupil_file, n);
+    catch ME
+        warning('Plot_camera_eye:Pupil', 'Pupil results not shown (%s).', ME.message);
+        P = [];
+    end
 end
 fixY = app.Fix_YButton.Value == 1;
 
 if ~isempty(P)
+  try
     tt = t(1) + P.t_rel;
     if all(isnan(tt))
         % trial_XXX_frames.mat was missing when pupil_track.py ran:
@@ -56,7 +62,12 @@ if ~isempty(P)
     end
     title(app.UIAxes_3, 'Pupil diameter (major axis)')
     Add_stim_timing(app.UIAxes_3, ON, OFF, 'Diameter')
-else
+  catch ME
+    warning('Plot_camera_eye:Pupil', 'Pupil results not shown (%s).', ME.message);
+    P = [];
+  end
+end
+if isempty(P)
     raw = {1, 'AI0 -- camera strobe (LOW = exposure)';
            2, 'AI1 -- TTL monitor until 2026-12-11 (shorted after)';
            5, 'AI4 -- TTL monitor from 2026-12-14'};

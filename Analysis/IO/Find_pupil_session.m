@@ -10,10 +10,12 @@ function [pupil_file, movie_dir, msg] = Find_pupil_session(mainvar, recobj, fnam
 %
 % If it is not there and ask is true, a dialog lets you pick
 % pupil_session.mat (e.g. results written with --out elsewhere).
+% Open_daq_mat asks only with setpref('BitPlayer_Analysis','AskPupilFile',true);
+% by default nothing is asked and the data open without pupil results.
 % pupil_file is '' when there are no results (raw AI0, AI1, AI4 are shown).
 
 if nargin < 4
-    ask = true;
+    ask = false;
 end
 pupil_file = '';
 movie_dir = '';
@@ -51,7 +53,7 @@ for i = 1:numel(cands)
     if isfolder(cands{i}) && isempty(movie_dir)
         movie_dir = cands{i};
     end
-    if isfile(f)
+    if isfile(f) && Is_pupil_file(f)
         pupil_file = f;
         movie_dir = cands{i};
         msg = sprintf('Pupil results: %s', f);
@@ -74,8 +76,23 @@ if ask
     [f, p] = uigetfile(fullfile(start, '*.mat'), ...
         'pupil_session.mat for this daq file (Cancel: show raw AI0, AI1, AI4)');
     if ~isequal(f, 0)
-        pupil_file = fullfile(p, f);
-        msg = sprintf('Pupil results: %s', pupil_file);
+        if Is_pupil_file(fullfile(p, f))
+            pupil_file = fullfile(p, f);
+            msg = sprintf('Pupil results: %s', pupil_file);
+        else
+            msg = sprintf('%s is not a pupil_session.mat; showing raw AI channels.', f);
+        end
     end
+end
+end
+
+%% ------------------------------------------------------------------------
+function tf = Is_pupil_file(f)
+% pupil_session.mat from pupil_track.py has these variables.
+tf = false;
+try
+    v = who('-file', f);
+    tf = all(ismember({'trial', 'detected', 'ok', 'cx', 'cy'}, v));
+catch
 end
 end
