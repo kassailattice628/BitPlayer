@@ -11,15 +11,15 @@ function imaq_focus_aid(app)
 %
 % The "Focus aid" window shows:
 %   - top left : the whole camera image, with a yellow box on the area
-%                that is measured (the pupil with its edge)
+%                that is measured. Click the pupil there to move the box.
 %   - bottom left: that area enlarged; edges in red (the sharpest 5 %)
 %   - right    : focus value over time and its maximum so far. Turn the
 %                focus ring slowly through the best point and back: the
 %                value peaks at the best focus. The title turns green
 %                within 5 % of the maximum.
 %
+% Mouse: click the pupil in the top-left image (the box is centred there).
 % Keys in the Focus aid window:
-%   c      click the centre of the pupil (the area is centred there)
 %   + / -  bigger / smaller area
 %   r      reset the maximum (after moving the camera or the mouse)
 %   e      red edges on / off
@@ -36,6 +36,11 @@ if ~isprop(app, 'imaq') || ~isfield(app.imaq, 'vid') || ~isvalid(app.imaq.vid)
     error('imaq_focus_aid:NoCamera', 'Camera is not ON.');
 end
 vid = app.imaq.vid;
+% only one Focus aid at a time (closing it restores the Preview)
+old = findall(0, 'Type', 'figure', 'Name', 'Focus aid (BitPlayer)');
+if ~isempty(old)
+    close(old);
+end
 hImage = findobj(app.CameraUIAxes, 'Type', 'image');
 % Preview ON in BitPlayer: use its frames; otherwise our own image
 useApp = ~isempty(hImage) && app.CameraPreviewButton.Value;
@@ -72,8 +77,11 @@ colormap(axO, gray(256));
 axis(axO, 'image', 'off');
 hold(axO, 'on');
 hBox = rectangle(axO, 'Position', [box(1) + 0.5, box(2) + 0.5, box(3), box(4)], ...
-    'EdgeColor', 'y', 'LineWidth', 1.5);
-title(axO, 'c: click the pupil   +/-: size', 'Color', 'w', 'FontSize', 9);
+    'EdgeColor', 'y', 'LineWidth', 1.5, 'PickableParts', 'none');
+% a click on the image moves the box there (no ginput: 2026-12-22, ginput
+% failed when a key was pressed or the window closed while it waited)
+hO.ButtonDownFcn = @on_click;
+title(axO, 'click the pupil   +/-: size', 'Color', 'w', 'FontSize', 9);
 
 axZ = axes(fig, 'Position', [0.03 0.04 0.40 0.45]);
 hZ = image(axZ, zeros(box(4), box(3), 'uint8'));
@@ -104,11 +112,16 @@ if useApp
     setappdata(hImage, 'UpdatePreviewWindowFcn', @on_frame);
     preview(vid, hImage);
 else
+    % The image of an earlier BitPlayer Preview stays tied to the camera
+    % even after stoppreview, and preview() then refuses a new image
+    % ("already associated with another custom image handle",
+    % 2026-12-22). Delete it: the Preview button makes a new one.
+    delete(findobj(app.CameraUIAxes, 'Type', 'image'));
     hImage = hO;     % the camera image goes to the overview image
     setappdata(hImage, 'UpdatePreviewWindowFcn', @on_frame);
     preview(vid, hImage);
 end
-fprintf('Focus aid: on. Keys in its window: c area, +/- size, r reset max, e edges, q close.\n');
+fprintf('Focus aid: on. Click the pupil in its window; keys: +/- size, r reset max, e edges, q close.\n');
 
 %% ---------------------------------------------------------------
     function on_frame(~, event, himage)
@@ -196,21 +209,19 @@ fprintf('Focus aid: on. Keys in its window: c area, +/- size, r reset max, e edg
         setpref('BitPlayer', 'focus_box', box);
     end
 
+    function on_click(~, ~)
+        if ~isvalid(fig)
+            return
+        end
+        cp = axO.CurrentPoint;
+        set_box([cp(1, 1) - box(3)/2, cp(1, 2) - box(4)/2, box(3), box(4)]);
+    end
+
     function on_key(~, evt)
+        if ~isvalid(fig)
+            return
+        end
         switch evt.Character
-            case 'c'
-                figure(fig);
-                axes(axO); %#ok<LAXES>
-                title(axO, 'click the centre of the pupil ...', 'Color', 'y', 'FontSize', 9);
-                try
-                    [x, y] = ginput(1);
-                catch
-                    x = [];
-                end
-                title(axO, 'c: click the pupil   +/-: size', 'Color', 'w', 'FontSize', 9);
-                if ~isempty(x)
-                    set_box([x - box(3)/2, y - box(4)/2, box(3), box(4)]);
-                end
             case {'+', '='}
                 set_box([box(1) - 8, box(2) - 8, box(3) + 16, box(4) + 16]);
             case '-'
@@ -240,8 +251,10 @@ fprintf('Focus aid: on. Keys in its window: c area, +/- size, r reset max, e edg
         catch ME
             warning('imaq_focus_aid:Close', 'Preview not restored (%s). Press Preview off and on.', ME.message);
         end
-        delete(fig);
-        fprintf('Focus aid: off.\n');
+        if isvalid(fig)
+            delete(fig);
+            fprintf('Focus aid: off.\n');
+        end
     end
 
 end
