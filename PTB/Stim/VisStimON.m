@@ -50,6 +50,13 @@ if n_blankloop > app.Blankloop.Value
 
             %Define CenterPos_list for fine mapping
             sobj.CenterPos_list = Get_StimCenter_in_matrix(AREA, sobj.Div_grid);
+            % Keep the sub-grid that was really used, apart from
+            % CenterPos_list (which every other pattern overwrites), for
+            % Get Fine Position (FineMap_positions.m), 2026-12-22
+            sobj.FineMap = struct('DivNum', sobj.DivNum, 'FixPos', sobj.FixPos, ...
+                'Distance', sobj.Distance, 'Div_grid', sobj.Div_grid, ...
+                'MonitorDist', sobj.MonitorDist, 'Center', C, ...
+                'CenterPos_list', sobj.CenterPos_list);
 
             % Blank -> Stim ON -> Stim OFF %%%%%%%%%%%%%%%%%
             [sobj.vbl_1, sobj.onset, sobj.flipend] = Prep_delay(sobj);
