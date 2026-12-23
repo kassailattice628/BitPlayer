@@ -579,9 +579,11 @@ if n_blankloop > app.Blankloop.Value
             else
 
                 sobj.subPattern = 'Checker';
-                
-                % Stim area and grids are defined
-                % @Set_StimPattern.m
+
+                % Checker area from the current Monitor Division, Fixed
+                % Position, Distance and Divide (2026-12-23; before, only
+                % made in Set_StimPattern / when Distance changed)
+                sobj = Make_Checker_RECT(sobj);
 
                 %Randomize Checker Pattern (1:white; 0:black)
                 sobj.checker_pattern = uint8(randi([0,1], [sobj.Div_grid^2, 1]));
@@ -657,6 +659,9 @@ if n_blankloop > app.Blankloop.Value
             else
 
                 sobj.subPattern = 'Checker';
+
+                % Checker area from the current settings (2026-12-23)
+                sobj = Make_Checker_RECT(sobj);
 
                 % test images is defined @Load_test_images.m
 

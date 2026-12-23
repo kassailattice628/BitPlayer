@@ -13,11 +13,37 @@ if ~Blank
     p.stim1.Off_time = sobj.vbl_3 - sobj.vbl_1;
     p.stim1.BeamposOFF = sobj.BeamposOFF;
 
+    %%% Settings that place the stimulus, for THIS trial (2026-12-23) %%%
+    % The GUI is not locked during a session, so these can change between
+    % trials of one file; the sobj in the file holds only the last values.
+    % With these, every trial can be placed again by entering the same
+    % values (Center_position is an index into the DivNum x DivNum grid).
+    p.stim1.Pattern = sobj.Pattern;
+    p.stim1.DivNum = sobj.DivNum;              % Monitor Division
+    p.stim1.FixPos = sobj.FixPos;              % Fixed Position
+    p.stim1.Area_deg = sobj.Distance;          % Fine Map Size / image or checker area
+    p.stim1.Area_div = sobj.Div_grid;          % Divide
+    p.stim1.MonitorDist_mm = sobj.MonitorDist;
+
     %%% Center Position %%%
     switch sobj.Pattern
-        case {'Moving Bar',...
-                'Decode SC', 'Decode test',...
-                'ImageNet train', 'ImageNet test'}
+        case {'Moving Bar'}
+            % always through the screen centre
+
+        case {'Decode SC', 'Decode test'}
+            if isfield(sobj, 'subPattern') && strcmp(sobj.subPattern, 'Checker')
+                % centre of the checker area (2026-12-23)
+                p.stim1.CenterX_pix = sobj.Checker_Center(1);
+                p.stim1.CenterY_pix = sobj.Checker_Center(2);
+            end
+
+        case {'ImageNet train', 'ImageNet test'}
+            if isfield(sobj, 'subPattern') && strcmp(sobj.subPattern, 'Image')
+                % the image is centred here (2026-12-23; was not saved)
+                p.stim1.Center_position = sobj.index_center_in_mat;
+                p.stim1.CenterX_pix = sobj.StimCenterPos(:, 1);
+                p.stim1.CenterY_pix = sobj.StimCenterPos(:, 2);
+            end
 
         case 'Fine Mapping Free'
             % モニター上の絶対ピクセル座標をそのまま保存する(deg換算は
