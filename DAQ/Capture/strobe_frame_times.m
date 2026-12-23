@@ -44,9 +44,14 @@ if isempty(starts)
     return
 end
 
-% Burst = pulses from the first one until the first long gap
+% Burst = pulses from the first one until the first long gap. The first
+% interval after the trigger is longer (7.5-10 ms) and is not tested, so
+% that burst_gap_ms can be close to the frame interval (2026-12-16).
 gap = diff(t(starts)) * 1000;               % ms
-iEnd = find(gap > cfg.burst_gap_ms, 1, 'first');
+iEnd = find(gap(2:end) > cfg.burst_gap_ms, 1, 'first');
+if ~isempty(iEnd)
+    iEnd = iEnd + 1;
+end
 if isempty(iEnd)
     burst = starts;
 else

@@ -130,6 +130,18 @@ while app.loopON
         pause(0.1)
     end
 
+    %% Movie kept in memory during the trial: write it now %%%%%
+    % (cfg.write_after_trial; also the frames of a trial stopped midway)
+    if app.CameraSave.Value && isfield(app.imaq, 'logvid') && ~isempty(app.imaq.logvid)
+        try
+            app.imaq = write_trial_movie(app.imaq);
+        catch ME
+            warning('main_loop:Movie', ...
+                'Trial #%d: movie not written (%s).', ...
+                app.recobj.n_in_loop, ME.message);
+        end
+    end
+
     %% Frame times of the movie, from the camera strobe (ai0) %%%%%
     if app.CameraSave.Value && strcmp(app.CurrentState, 'Loop.End')
         try

@@ -24,7 +24,11 @@ cfg = imaq.cfg;
 
 n_in_loop = app.recobj.n_in_loop;
 movie_fname = imaq.movie_fname;
-nFrames = imaq.vid.DiskLoggerFrameCount;
+if isfield(imaq, 'n_logged') && ~isempty(imaq.n_logged)
+    nFrames = imaq.n_logged;               % written by write_trial_movie
+else
+    nFrames = imaq.vid.DiskLoggerFrameCount;   % disk logging
+end
 % Exposures before the first logged frame (measured 2026-12-07):
 % mode 0 -> 2 (exposures at 0 and 7.5 ms not logged); mode 15 -> 0 (to be confirmed)
 if contains(imaq.vid.TriggerSource, 'Mode15')

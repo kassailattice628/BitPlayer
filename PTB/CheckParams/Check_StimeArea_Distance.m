@@ -34,18 +34,31 @@ C = Pos_list(sobj.FixPos, :);
 Area = CenterRectOnPointd(Area_pix, C(1), C(2));
 
 %Check stim area (Photo sensor area is 50 pix^2 on left bottom corner)
-if Area(1) < 1 || Area(2) < 1 ||...
-        Area(3) > sobj.scr.width || Area(4) > sobj.scr.height
-
-    errordlg('Checker Area is out of Stim Monitor.')
-    ResetMornitorDiv;
-
-elseif Area(1) < 50 && Area(4) > sobj.scr.height - 50
-    %Left bottom is overlapped with stim monitor.
-    errordlg('Checker Area is overlapped on the photo sensor area.')
-    ResetMornitorDiv;
-
-    
+% 2026-12-22: the position is never changed here any more. Before, an
+% area that did not fit reset the position to 9x9 #41 and 40 deg, so a
+% stimulus centred on the receptive field (Get Fine Position) moved to the
+% screen centre. Now the centre stays; the part outside the screen is
+% simply not shown, and the Command Window says so.
+deg_per_pix = sobj.Distance / max(Area_pix(3), 1);
+out = [1 - Area(1), 1 - Area(2), Area(3) - sobj.scr.width, Area(4) - sobj.scr.height];
+sides = {'left', 'top', 'right', 'bottom'};
+msg = {};
+for k = 1:4
+    if out(k) > 0
+        msg{end + 1} = sprintf('%s %.1f deg', sides{k}, out(k) * deg_per_pix); %#ok<AGROW>
+    end
+end
+if ~isempty(msg)
+    fprintf(['Stimulus area (%g deg at %dx%d #%d) goes off the screen: %s. ', ...
+        'Centre kept; that part is not shown.\n'], ...
+        sobj.Distance, sobj.DivNum, sobj.FixPos, strjoin(msg, ', '));
+end
+if Area(1) < 50 && Area(4) > sobj.scr.height - 50
+    % the stimulus may cover the photo sensor square (stimulus timing)
+    warning('Check_StimeArea_Distance:PhotoSensor', ...
+        ['Stimulus area (%g deg at %dx%d #%d) reaches the photo sensor corner ', ...
+        '(bottom left): the photo sensor signal may show the stimulus too.'], ...
+        sobj.Distance, sobj.DivNum, sobj.FixPos);
 end
 
 %% Return
@@ -63,23 +76,4 @@ switch app.sobj.Pattern
 end
 
 
-%%
-    function ResetMornitorDiv
-        % Reset monito division
-        app.MonitorDiv.Value = 9;
-        sobj.DivNum = 9;
-        app.MonitorDiv_Label.Text = [num2str(app.MonitorDiv.Value),...
-            'x', num2str(app.MonitorDiv.Value), ' Matrix'];
-
-        app.FixedPos_Label.Text = ['in ', num2str(app.MonitorDiv.Value),...
-            'x', num2str(app.MonitorDiv.Value), ' Matrix'];
-
-        app.FixedPos.Value = 41;
-        sobj.FixPos = 41;
-
-        app.Distance.Value = 40;
-        sobj.Distance = 40;
-    end
-
 end
-

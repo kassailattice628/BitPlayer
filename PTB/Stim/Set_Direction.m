@@ -93,41 +93,42 @@ end
 
 %% Direction with random jump
 function index_list = Get_RotationJumpDirection(i_in_mainloop, list_size)
+% Step through the direction list (+1 or -1 each trial); after 5 to 9
+% trials jump to a random other direction and reverse the rotation.
+%
+% 2026-12-16: the position was not kept inside 1..list_size (after one
+% turn the same end direction repeated until the next jump), and the jump
+% picked randperm(list_size,1) from a shorter list (index error in about
+% 2 of 12 jumps). Both fixed; the behaviour is otherwise the same.
 
-persistent i_list i_randomize rand_step stepsize
+persistent i_list rand_step stepsize i_randomize
 
-if i_in_mainloop == 1
+if i_in_mainloop == 1 || isempty(i_list)
     %initialize
     stepsize = 1;
     i_list = 0;
     %timing of random jump
-    rand_step = randperm(5,1) + 4; 
+    rand_step = randperm(5,1) + 4;
     fprintf('Randomized after %d loops.\n', rand_step);
     i_randomize = 0;
-
 end
 
-i_list = i_list + stepsize;
+prev = i_list;
+i_list = mod(i_list + stepsize - 1, list_size) + 1;   % stays in 1..list_size
 i_randomize = i_randomize + 1;
 
 if i_randomize == rand_step
-    %random position
-    List = setdiff(1:list_size, [i_list, i_list-stepsize]);
-    i_list = List(randperm(list_size, 1));
+    %random position (not the one just reached, not the previous one)
+    List = setdiff(1:list_size, [i_list, prev]);
+    i_list = List(randi(numel(List)));
     stepsize = -stepsize; %opposite rotation
 
     %reset timing of random jump
-    rand_step = randperm(5,1) + 4; 
+    rand_step = randperm(5,1) + 4;
     fprintf('Randomized after %d loops.\n', rand_step);
     i_randomize = 0;
 end
 
 index_list = i_list;
-
-if index_list > list_size
-    index_list = 1;
-elseif index_list < 1
-    index_list = list_size;
-end
 
 end
