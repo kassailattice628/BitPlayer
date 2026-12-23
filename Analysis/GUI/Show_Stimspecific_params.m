@@ -8,6 +8,17 @@ function Show_Stimspecific_params(s, p, gui1, gui2)
 
 if ~p.stim1.Blank
 
+    % Settings of THIS trial when the file has them (PTB from 2026-12-23);
+    % otherwise those of sobj (last trial of the file)
+    s = trial_settings(s, p.stim1);
+    % Before 2026-12-16 (no sobj.RandSeed): Moving Spot / Random Dot
+    % Motion 90 deg = downward (Moving Bar: upward)
+    if ~isfield(s, 'RandSeed')
+        dirNote = ' (old: 90=down)';
+    else
+        dirNote = '';
+    end
+
     switch s.Pattern
         case 'Uni'
             div = num2str(s.DivNum);
@@ -16,9 +27,10 @@ if ~p.stim1.Blank
             t2 = ['Size: ' , num2str(s.StimSize_deg), 'deg'];
         case 'Fine Mapping'
             div = num2str(s.Div_grid);
-            pos = p.stim1.Center_position;
+            pos = num2str(p.stim1.Center_position);
             fpos = p.stim1.Center_position_in_FineMapArea;
-            t1 = ['Center: ',pos, ' FineMapPosition: ',...
+            gdiv = num2str(s.DivNum);
+            t1 = ['Center: ', gdiv, 'x', gdiv, '=', pos, ' FineMapPosition: ',...
                 div, 'x', div, '=', num2str(fpos)];
             t2 = ['Size: ' , num2str(s.StimSize_deg), 'deg'];
 
@@ -48,9 +60,28 @@ if ~p.stim1.Blank
                 num2str(p.stim1.Movebar_Direction_angle_deg), 'deg'];
             t2 = ['Width: ', num2str(s.StimSize_deg), 'deg, ',...
                 'Speed: ', num2str(s.MoveSpd), 'deg/s'];
+        case 'Moving Spot'
+            t1 = ['Direction: ',...
+                num2str(p.stim1.Movespot_Direction_angle_deg), 'deg', dirNote];
+            t2 = ['Size: ', num2str(s.StimSize_deg), 'deg, ',...
+                'Speed: ', num2str(s.MoveSpd), 'deg/s'];
+
+        case 'Looming'
+            div = num2str(s.DivNum);
+            pos = num2str(p.stim1.Center_position);
+            t1 = ['Position: ', div, 'x', div, '=', pos];
+            if isfield(p.stim1, 'Looming_MaxSize_deg')
+                t2 = ['Max size: ', num2str(p.stim1.Looming_MaxSize_deg), 'deg'];
+            elseif isfield(s, 'LoomingMaxSize')
+                t2 = ['Max size: ', num2str(s.LoomingMaxSize / 2), 'deg (set ', ...
+                    num2str(s.LoomingMaxSize), ', old: half)'];
+            else
+                t2 = '';
+            end
+
         case 'Random Dot Motion'
             t1 = ['Direction: ',...
-                num2str(p.stim1.MoveDirection_deg), 'deg'];
+                num2str(p.stim1.MoveDirection_deg), 'deg', dirNote];
             t2 = ['Coherence: ', num2str(p.stim1.Coherence*100), '%'];
 
         case 'Shifting Grating'
@@ -115,6 +146,9 @@ if ~p.stim1.Blank
             t1 = ['Image file:', p.stim1.ImageNet_name];
             t2 = ['Size: ', num2str(p.stim1.Size_deg), 'deg'];
 
+        otherwise
+            t1 = s.Pattern;
+            t2 = '';
     end
 
 else
@@ -124,3 +158,17 @@ end
 
 gui1.Text = t1;
 gui2.Text = t2;
+
+end
+
+%%
+function s = trial_settings(s, st)
+% copy the per-trial settings (PTB from 2026-12-23) into s
+f = {'Pattern', 'DivNum', 'FixPos', 'Area_deg', 'Area_div', 'MonitorDist_mm'};
+g = {'Pattern', 'DivNum', 'FixPos', 'Distance', 'Div_grid', 'MonitorDist'};
+for k = 1:numel(f)
+    if isfield(st, f{k})
+        s.(g{k}) = st.(f{k});
+    end
+end
+end

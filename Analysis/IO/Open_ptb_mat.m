@@ -57,6 +57,9 @@ else
     app.sobj = sobj;
     app.ParamsSave = ParamsSave;
     app.mainvar = mainvar;
+
+    % Did the stimulus settings change within the file? (2026-12-23)
+    Check_ptb_trial_settings(sobj, ParamsSave, f);
     
     %% GUI
     app.StimPattern.Text = ['Stim: ', sobj.Pattern];
