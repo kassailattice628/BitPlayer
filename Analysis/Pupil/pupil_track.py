@@ -88,7 +88,9 @@ import pandas as pd
 class Params:
     thr: float = 0.5          # threshold between pupil (0) and iris (1) level
     sat: int = 250            # glint level
-    min_area: int = 100       # smallest pupil area (px^2)
+    min_area: int = 20        # smallest pupil area (px^2); 2026-12-24: was 100
+                              # (= 11 px across), constricted pupils (6-11 px)
+                              # were not found
     circ_min: float = 0.6     # smallest circularity 4*pi*A/P^2
     glint_dilate: int = 5     # glint mask dilation (px)
     bright_tophat: int = 60   # occluder: brighter than its surroundings by this
@@ -532,10 +534,12 @@ def main(argv=None):
     ap.add_argument("--sat", type=int, default=Params.sat, help="glint level (default 250)")
     ap.add_argument("--um-per-px", type=float, default=Params.um_per_px,
                     help="used if frames.mat has no session.um_per_px (default 22)")
+    ap.add_argument("--min-area", type=int, default=Params.min_area,
+                    help="smallest pupil area in px^2 (default 20, about 5 px across)")
     ap.add_argument("--overlay", type=int, default=3,
                     help="QC images for the first N trials (default 3, 0 = none)")
     a = ap.parse_args(argv)
-    P = Params(thr=a.thr, sat=a.sat, um_per_px=a.um_per_px)
+    P = Params(thr=a.thr, sat=a.sat, um_per_px=a.um_per_px, min_area=a.min_area)
     path = os.path.abspath(a.session)
     if os.path.isfile(path):
         # one movie: results go to the pupil folder next to it
