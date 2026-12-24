@@ -129,12 +129,20 @@ def read_gray(path: str) -> np.ndarray:
 
 
 def _fill_holes(mask: np.ndarray) -> np.ndarray:
-    """Fill holes (e.g. glints inside the pupil) of a 0/1 mask."""
+    """Fill holes (e.g. glints inside the pupil) of a 0/1 mask.
+
+    The background is found by a flood fill from outside the image: a frame
+    of background pixels is added first, so the fill also works when the
+    image corner itself is dark (2026-12-24: a dark top-left corner was
+    taken as background seed while it belonged to the mask, and the whole
+    image became one blob, so no pupil was found).
+    """
     h, w = mask.shape
-    ff = mask.copy() * 255
-    pad = np.zeros((h + 2, w + 2), np.uint8)
-    cv2.floodFill(ff, pad, (0, 0), 128)   # background reachable from the corner
-    return ((ff != 128)).astype(np.uint8)
+    ff = np.zeros((h + 2, w + 2), np.uint8)
+    ff[1:-1, 1:-1] = mask * 255
+    seed_mask = np.zeros((h + 4, w + 4), np.uint8)
+    cv2.floodFill(ff, seed_mask, (0, 0), 128)   # background reachable from outside
+    return (ff[1:-1, 1:-1] != 128).astype(np.uint8)
 
 
 def pupil_mask(img: np.ndarray, g: np.ndarray, thr: float, P: "Params"):
