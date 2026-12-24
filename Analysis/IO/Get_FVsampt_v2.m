@@ -40,7 +40,13 @@ disp(OIB_dirname)
 [params, f, d] = Get_metadata(OIB_dirname, key);
 
 im.FVsampt = params(1) * 10^-6;
-im.imgsz = [params(2), params(3)];
+% Image size: taken from suite2p (ops.Ly x ops.Lx) at Load 2P
+% (Load_Fall_suite2p), 2026-12-24. The metadata value is used only when
+% there is none yet (so that the GUI can show a size); it never replaces
+% the size the ROI masks were made with.
+if ~isfield(im, 'imgsz') || isempty(im.imgsz)
+    im.imgsz = [params(2), params(3)];
+end
 
 % フレーム数: dFF/Fが既にあればその行数を正とする(Open_load2P.mと同じ数え方)。
 % まだ無ければ既存(古い)im.FVtの長さを使う(要素数はスキャン設定を変えても

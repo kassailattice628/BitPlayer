@@ -44,6 +44,10 @@ else
     app.FileName.Text = {['File: ', d], f};
     % Load data 
     app.imgobj = Load_imaging_data(im, d, f, app.sobj.Pattern, stimval);
+    % show the image size taken from suite2p (2026-12-24)
+    if isfield(app.imgobj, 'imgsz') && ~isempty(app.imgobj.imgsz)
+        app.ImageSize.Value = app.imgobj.imgsz(1);
+    end
     
     %Reset buttons
     app.mainvar.Detrend = 0;
@@ -77,8 +81,8 @@ function im = Load_imaging_data(im, d, f, pattern, stimval)
 
 if contains(f, 'Fall')
     % Extracted by suite2P
-    [F, Mask_ROIs, centroid] = ...
-        Load_Fall_suite2p(im, d, f);
+    [F, Mask_ROIs, centroid, im.imgsz] = ...
+        Load_Fall_suite2p(im, d, f);   % imgsz from suite2p (2026-12-24)
     
     % pre Calculate dFF
     F0 = mean(F(1:100, :));

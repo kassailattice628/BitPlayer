@@ -7,8 +7,10 @@ function ROImap_nxn(s, im)
 %
 %%
 
+% Image size [rows, columns] of the imaging data (2026-12-24: was
+% sqrt(number of pixels), i.e. a square image was assumed)
+imgsz = Image_size_rc(im);
 imgBG = zeros(size(im.Mask_ROIs, 1), 3);
-imgsz = sqrt(size(im.Mask_ROIs, 1));
 
 switch s.Pattern
     case 'Uni'
@@ -48,17 +50,40 @@ title("Stim Pos")
 %%%%%%%%%%%%%%%%%%
 
 [val, ind] = max(max(im.dFF_stim_average, [], 1));
+val = squeeze(val);   % peak of each ROI
+ind = squeeze(ind);   % column (stimulus) of the peak
+
+% Column -> position number in the div x div grid. The columns are the
+% positions that were shown (unique, sorted), so column i is position
+% i only when all positions were shown (2026-12-24).
+if isfield(im, 'stim_list') && numel(im.stim_list) == size(im.dFF_stim_average, 2)
+    pos = im.stim_list(ind);
+else
+    pos = ind;
+    if size(im.dFF_stim_average, 2) ~= div^2
+        warning('ROImap_nxn:Columns', ['%d stimuli but a %dx%d grid: run the trial ', ...
+            'average again (keeps im.stim_list) for correct positions.'], ...
+            size(im.dFF_stim_average, 2), div, div);
+    end
+end
+if any(pos > div^2)
+    warning('ROImap_nxn:Grid', ['Position numbers up to %d do not fit a %dx%d grid ', ...
+        '(was DivNum changed within the file?).'], max(pos), div, div);
+end
 
 for i2 = 1:im.Num_ROIs
+    if pos(i2) > div^2
+        continue
+    end
     % Hue for vertical position
-    h = H(ind(:,:,i2));
+    h = H(pos(i2));
 
     % Blightness for horizontal position
-    if val <= 0.15 %threshold for
+    if val(i2) <= 0.15 %threshold for (2026-12-24: per ROI; was all ROIs)
         %no res cell is not colorized (blightness = 0)
         v = 0;
     else
-        v = V(ind(:,:,i2));
+        v = V(pos(i2));
     end
 
     HSV_roi = [h, 1, v];
@@ -69,13 +94,13 @@ for i2 = 1:im.Num_ROIs
 end
 
 % Reshape image
-imgBG = reshape(imgBG, [imgsz, imgsz, 3]);
+imgBG = reshape(imgBG, [imgsz(1), imgsz(2), 3]);
 
 %Plot max position projection.
 nexttile;
 imshow(imgBG)
 axis ij
-axis([0, 320, 0, 320])
+axis([0.5, imgsz(2) + 0.5, 0.5, imgsz(1) + 0.5])   % x = columns, y = rows
 title("Max Resp Pos")
 
 %% Show Center of 2D Gaussian fit 
@@ -93,4 +118,25 @@ title("Max Resp Pos")
 %%%%%%%%%%%%%%%%%%
 
 
+end
+
+%%
+function rc = Image_size_rc(im)
+% [rows, columns] of the image: im.imgsz (a single number = square). It
+% must match the ROI masks; it does when Load 2P took the size from
+% suite2p (ops.Ly x ops.Lx, Load_Fall_suite2p, 2026-12-24).
+np = size(im.Mask_ROIs, 1);
+if isfield(im, 'imgsz') && ~isempty(im.imgsz)
+    rc = im.imgsz;
+    if isscalar(rc)
+        rc = [rc, rc];
+    end
+else
+    rc = round(sqrt(np)) * [1 1];
+end
+if prod(rc) ~= np
+    error('ROImap_nxn:ImageSize', ['Image size %dx%d does not match the ROI masks ', ...
+        '(%d pixels = %gx%g). Do Load 2P again (the masks were made with another ', ...
+        'image size).'], rc(1), rc(2), np, sqrt(np), sqrt(np));
+end
 end

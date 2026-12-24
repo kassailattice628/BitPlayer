@@ -288,6 +288,9 @@ im.roi_positive = roi_positive;
 im.roi_negative = roi_negative;
 
 im.order_stim = ic;
+% stimulus value of each column of dFF_stim_average (e.g. the position
+% number for Uni / Fine Mapping), 2026-12-24
+im.stim_list = stim_list;
 
 % all ROIS
 rois = 1:im.Num_ROIs;

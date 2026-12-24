@@ -1,4 +1,4 @@
-function [F_neuron, Mask_rois, centroid] =...
+function [F_neuron, Mask_rois, centroid, imgsz] =...
     Load_Fall_suite2p(im, d, f)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %input
@@ -16,10 +16,31 @@ function [F_neuron, Mask_rois, centroid] =...
 %1, calculated dFF
 %2, image Masks of neurons' roi
 %3, centroid of nurons' roi
+%4, image size [rows, columns] used for the masks: suite2p's ops.Ly /
+%   ops.Lx when Fall.mat has ops (2026-12-24), else im.imgsz
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %% Load mat file
 load([d, f], 'F', 'Fneu', 'iscell', 'stat');
+
+% Image size of the suite2p data (2026-12-24). The masks were made with
+% im.imgsz (GUI Image Size or the FV metadata), which can differ from the
+% images suite2p worked on; ops.Ly x ops.Lx is the size of those.
+imgsz = im.imgsz;
+if isscalar(imgsz)
+    imgsz = [imgsz, imgsz];
+end
+S = load([d, f], 'ops');
+if isfield(S, 'ops') && isfield(S.ops, 'Ly') && isfield(S.ops, 'Lx')
+    sz2p = double([S.ops.Ly, S.ops.Lx]);
+    if ~isequal(sz2p, double(imgsz))
+        warning('Load_Fall_suite2p:ImageSize', ...
+            'Image size %dx%d (im.imgsz) differs from suite2p (%dx%d): suite2p is used.', ...
+            imgsz(1), imgsz(2), sz2p(1), sz2p(2));
+    end
+    imgsz = sz2p;
+end
+im.imgsz = imgsz;
 
 % Check file
 % errordolg('Select suite2p mat file!)

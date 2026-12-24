@@ -4,6 +4,14 @@ function ROImap_nxn_use_fitdata(s, im)
 % (Uni or Fine Mapping)
 %
 
+% image size [rows, columns] and background (2026-12-24: imgsz and
+% imgBG were not defined here)
+imgsz = im.imgsz;
+if isscalar(imgsz)
+    imgsz = [imgsz, imgsz];
+end
+imgBG = zeros(imgsz(1) * imgsz(2), 3);
+
 color_div = 100;
 %hue -> along column (vertical position)
 h_list = linspace(0, 0.9, color_div);
@@ -56,9 +64,9 @@ for n = 1:im.Num_ROIs
 
     HSV_roi = [h, 1, v];
     RGB = hsv2rgb(HSV_roi);
-    imgBG(im.Mask_rois(:,n), 1) = RGB(1);
-    imgBG(im.Mask_rois(:,n), 2) = RGB(2);
-    imgBG(im.Mask_rois(:,n), 3) = RGB(3);
+    imgBG(im.Mask_ROIs(:,n), 1) = RGB(1);
+    imgBG(im.Mask_ROIs(:,n), 2) = RGB(2);
+    imgBG(im.Mask_ROIs(:,n), 3) = RGB(3);
 end
 imgBG = reshape(imgBG, [imgsz(1), imgsz(2), 3]);
 
@@ -66,6 +74,6 @@ imgBG = reshape(imgBG, [imgsz(1), imgsz(2), 3]);
 nexttile([1,2])
 imshow(imgBG)
 axis ij
-axis([0, imgsz(1), 0, imgsz(2)])
+axis([0.5, imgsz(2) + 0.5, 0.5, imgsz(1) + 0.5])   % x = columns, y = rows
 
 end

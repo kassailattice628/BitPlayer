@@ -63,7 +63,7 @@ switch type
             U(rois)*50, -V(rois)*50,...
             'AutoScale', 'off', 'Color', 'w')
         axis ij
-        axis([0, imgsz(1), 0, imgsz(2)])
+        axis([0.5, imgsz(2) + 0.5, 0.5, imgsz(1) + 0.5])   % x = columns, y = rows
         hold off
         colormap(hsv(n));
 

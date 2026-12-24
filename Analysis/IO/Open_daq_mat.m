@@ -94,6 +94,16 @@ else
             app.FVsampt.Value = imgobj.FVsampt;
         end
     end
+    % imgobj saved without an image size (the 2P window reads imgsz when
+    % FVsampt is there): take it from the square ROI masks (2026-12-24)
+    if isfield(imgobj, 'FVsampt') && (~isfield(imgobj, 'imgsz') || isempty(imgobj.imgsz)) ...
+            && isfield(imgobj, 'Mask_ROIs') && ~isempty(imgobj.Mask_ROIs)
+        sq = round(sqrt(size(imgobj.Mask_ROIs, 1)));
+        if sq^2 == size(imgobj.Mask_ROIs, 1)
+            imgobj.imgsz = [sq, sq];
+            fprintf('imgobj had no image size: %dx%d from the ROI masks.\n', sq, sq);
+        end
+    end
 
     %% Eye data source: camera (AI0 = strobe) or iRec (AI0/AI1 = pupil X/Y)
     % The pupil results are optional: without them (or when they cannot

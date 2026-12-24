@@ -43,8 +43,7 @@ switch s.Pattern
         ROImap_nxn(s, im);
         
         if isfield(im, 'b_GaRot2D')
-            imgBG = zeros(imgsz(1) * imgsz(1), 3);
-            map_nxn_use_fitdata;
+            ROImap_nxn_use_fitdata(s, im);   % (was map_nxn_use_fitdata: no such function)
         end
         
     case 'Fine Mapping'
@@ -52,12 +51,11 @@ switch s.Pattern
         ROImap_nxn(s, im)
         
         if isfield(im, 'b_GaRot2D')
-            imgBG = zeros(imgsz(1) * imgsz(2), 3);
-            map_nxn_use_fitdata;
+            ROImap_nxn_use_fitdata(s, im);   % (was map_nxn_use_fitdata: no such function)
         end
 
     case 'Size Random'
-        map_size;
+        ROImap_Size_Random(im);   % (was map_size: no such function)
 
     otherwise
 end
