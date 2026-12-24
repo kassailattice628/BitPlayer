@@ -14,6 +14,7 @@ conda activate dlc3
 python pupil_track.py /path/to/20261209Camera/test/Movie_7
 python pupil_track.py /path/to/Movie_7 --out ~/results/Movie_7   # results elsewhere
 python pupil_track.py /path/to/Movie_7 --thr 0.45 --overlay 5     # options
+python pupil_track.py /path/to/Movie_7 --min-area 20               # smallest pupil (px^2)
 ```
 
 About 1 ms per frame (0.2-0.5 s per 200-frame trial), no GPU.
@@ -40,7 +41,8 @@ for head or camera drift, use `cx - glint_x`, `cy - glint_y`.
 2. Occluders = thin bright structures (glints, whiskers, hairs). Inside the
    pupil they count as pupil, so a whisker across the pupil does not split it.
 3. Pupil = largest dark, round blob not touching the border (nearest to the
-   previous frame when several).
+   previous frame when several), at least `--min-area` px^2 (default 20, about
+   5 px across; was 100 before 2026-12-24, which lost pupils under 11 px).
 4. Ellipse fit to the outline without the points next to an occluder.
 
 Quality flags (`ok` is False if any is set): `flag_shape` (minor/major < 0.75),
