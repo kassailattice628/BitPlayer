@@ -38,5 +38,6 @@ end
 %save to sobj
 app.sobj.stim_area_X = area_X;
 app.sobj.stim_area_Y = area_Y;
+app.sobj.stim_area_trial = n_stim;   % trial number of each box (2026-12-25)
 
 end

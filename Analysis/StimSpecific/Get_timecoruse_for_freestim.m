@@ -220,6 +220,12 @@ im.SD = SD;
 im.Me2SD = Me + 2*SD;
 im.Me_minus_2SD = Me - 2*SD;
 
+%% Redraw the stimulus boxes: trials removed for eye movement in orange
+% (the caller stores im in app.imgobj again)
+app.imgobj = im;
+Plot_stim_area(app);
+Plot_dFF_next(app);
+
 %% Update GUI
 app.Bootstrap.Enable = 'on';
 app.newbootstrapCheckBox.Enable = 'on';

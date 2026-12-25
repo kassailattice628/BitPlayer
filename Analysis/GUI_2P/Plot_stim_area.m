@@ -12,6 +12,8 @@ s = app.sobj;
 
 % plot stim area1
 fill(ax1, s.stim_area_X, s.stim_area_Y, [0.9, 0.9, 0.9], 'EdgeColor', 'none');
+% trials removed for eye movement in the last average: orange (2026-12-25)
+Plot_eye_excluded_area(app, ax1);
 hold(ax1, 'on');
 
 if ~isfield(app.imgobj, 'FVt')

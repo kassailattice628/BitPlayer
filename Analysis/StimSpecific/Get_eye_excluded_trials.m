@@ -8,8 +8,8 @@ function [excl, E] = Get_eye_excluded_trials(app)
 %   E     result of Get_eye_movement_trials ([] when not used)
 %
 % Uses the camera pupil results (pupil_session.mat) found when the daq
-% file was opened in BitPlayer_Analysys. The threshold is also passed to
-% BitPlayer_Analysys, so that its pupil X / Y plots show the same judgement.
+% file was opened in BitPlayer_Analysys (app.mainvar.pupil_file, copied
+% when BitPlayer_2P opened).
 %
 % 2026-12-25
 
@@ -32,14 +32,9 @@ pupil_file = '';
 if isfield(app.mainvar, 'pupil_file')
     pupil_file = app.mainvar.pupil_file;
 end
-main = [];
-if isprop(app, 'BitPlayer_Analysys') && isvalid(app.BitPlayer_Analysys)
-    main = app.BitPlayer_Analysys;
-    if isempty(pupil_file) && isfield(main.mainvar, 'pupil_file')
-        pupil_file = main.mainvar.pupil_file;
-    end
-    main.mainvar.eye_move_px = thr;
-end
+% BitPlayer_Analysys (the main app) is a private property of BitPlayer_2P
+% and cannot be read from here: use the copy of mainvar made when 2P opened.
+% The threshold reaches the main app through the EyeMovePx callback.
 if isempty(pupil_file) || ~isfile(pupil_file)
     fprintf(['Remove saccade/blink trials: no camera pupil results for this file ', ...
         '(Movie_N/pupil/pupil_session.mat); no trials removed by eye movement.\n']);

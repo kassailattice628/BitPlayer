@@ -10,6 +10,11 @@ ax1_plot = app.ax1_p;
 if isfield(im, 'F')
 
     app.UIAxes.Title.String = ['ROI# ', num2str(n)];
+    if isfield(im, 'eye_excluded') && ~isempty(im.eye_excluded)
+        [blink, moved] = Get_eye_excluded_kind(im);
+        app.UIAxes.Title.String = sprintf(['ROI# %d   removed: red = blink / ', ...
+            'no pupil (%d), orange = eye movement (%d)'], n, numel(blink), numel(moved));
+    end
     %% Update plot
     y = im.dFF(:,n);
     %plot(ax, im.FVt, y);

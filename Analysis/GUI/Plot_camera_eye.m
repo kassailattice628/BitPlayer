@@ -3,10 +3,12 @@ function Plot_camera_eye(app)
 %
 % With pupil results (pupil_track.py -> Movie_N/pupil/pupil_session.mat):
 %   UIAxes_1 pupil centre X, UIAxes_2 pupil centre Y, UIAxes_3 diameter.
-%   Blue = ok frames, grey dots = flagged frames (blink, eyelid, glint...).
-% Without them: raw AI0 (camera strobe), AI1 and AI4. The TTL monitor is
-% on AI1 until 2026-12-11 and on AI4 from 2026-12-14 (DAQ_ini.m); the
-% other one is shorted (flat).
+%   Blue line   = ok frames
+%   Orange dots = pupil found but flagged (eyelid, glint, odd shape, next
+%                 to a blink...)
+%   Red ticks at the bottom = pupil not found (blink, eye closed)
+% Without pupil results for this trial the panels stay empty and the title
+% says so (2026-12-25; before, the raw strobe / TTL channels were shown).
 %
 % Frame times: t(1, n) + t_rel (strobe-based, from trial_XXX_frames.mat).
 %
@@ -50,50 +52,52 @@ if ~isempty(P)
     end
     nOK = sum(P.ok);
 
-    plot_trace(app.UIAxes_1, tt, P.cx, P.ok, xl, fixY, P.range.cx);
+    det = P.ok;
+    if isfield(P, 'detected'), det = P.detected | P.ok; end
+    plot_trace(app.UIAxes_1, tt, P.cx, P.ok, det, xl, fixY, P.range.cx);
     title(app.UIAxes_1, sprintf('Pupil centre X  (ok %d/%d frames)', nOK, P.n_frames))
-    ylabel(app.UIAxes_1, 'X (px, image: right +)')
+    ylabel(app.UIAxes_1, 'X (px, right +)')
     Add_stim_timing(app.UIAxes_1, ON, OFF, 'Horizontal')
 
-    plot_trace(app.UIAxes_2, tt, P.cy, P.ok, xl, fixY, P.range.cy);
+    plot_trace(app.UIAxes_2, tt, P.cy, P.ok, det, xl, fixY, P.range.cy);
     title(app.UIAxes_2, 'Pupil centre Y')
-    ylabel(app.UIAxes_2, 'Y (px, image: down +)')
+    ylabel(app.UIAxes_2, 'Y (px, down +)')
     Add_stim_timing(app.UIAxes_2, ON, OFF, 'Vertical')
 
     if any(isfinite(P.dia_mm))
-        plot_trace(app.UIAxes_3, tt, P.dia_mm, P.ok, xl, fixY, P.range.dia_mm);
+        plot_trace(app.UIAxes_3, tt, P.dia_mm, P.ok, det, xl, fixY, P.range.dia_mm);
         ylabel(app.UIAxes_3, 'mm')
     else
-        plot_trace(app.UIAxes_3, tt, P.dia, P.ok, xl, fixY, P.range.dia);
+        plot_trace(app.UIAxes_3, tt, P.dia, P.ok, det, xl, fixY, P.range.dia);
         ylabel(app.UIAxes_3, 'px')
     end
     title(app.UIAxes_3, 'Pupil diameter (major axis)')
     Add_stim_timing(app.UIAxes_3, ON, OFF, 'Diameter')
 
     show_eye_check(app, n, ON, nOK, P.n_frames)
+    return
   catch ME
     warning('Plot_camera_eye:Pupil', 'Pupil results not shown (%s).', ME.message);
-    P = [];
+    why = sprintf('Pupil plot error: %s', ME.message);
   end
+elseif ~isfield(app.mainvar, 'pupil_file') || isempty(app.mainvar.pupil_file)
+    why = 'No pupil results (run pupil_track.py on this Movie_N)';
+else
+    why = sprintf('No pupil results for trial %d in pupil_session.mat', n);
 end
-if isempty(P)
-    raw = {1, 'AI0 -- camera strobe (LOW = exposure)';
-           2, 'AI1 -- TTL monitor until 2026-12-11 (shorted after)';
-           5, 'AI4 -- TTL monitor from 2026-12-14'};
-    ax = {app.UIAxes_1, app.UIAxes_2, app.UIAxes_3};
-    for i = 1:3
-        ch = raw{i, 1};
-        if ch <= size(data, 2)
-            y = data(:, ch);
-        else
-            y = nan(size(t));
-        end
-        plot_trace(ax{i}, t, y, true(size(y)), xl, false, []);
-        title(ax{i}, raw{i, 2})
-        ylabel(ax{i}, 'V')
-        Add_stim_timing(ax{i}, ON, OFF, 'Raw')
-    end
+
+% No pupil results for this trial: empty panels with the reason
+ax = {app.UIAxes_1, app.UIAxes_2, app.UIAxes_3};
+lab = {'X (px, right +)', 'Y (px, down +)', 'mm'};
+for i = 1:3
+    cla(ax{i})
+    set(ax{i}, 'XLim', xl)
+    ylabel(ax{i}, lab{i})
+    Add_stim_timing(ax{i}, ON, OFF, 'Raw')
 end
+title(app.UIAxes_1, why, 'Color', [0.85 0 0], 'Interpreter', 'none')
+title(app.UIAxes_2, 'Pupil centre Y')
+title(app.UIAxes_3, 'Pupil diameter (major axis)')
 end
 
 %% ------------------------------------------------------------------------
@@ -140,16 +144,30 @@ title(app.UIAxes_1, sprintf('Pupil centre X  (ok %d/%d frames)   %s', nOK, nFram
     'Color', col)
 end
 
-function plot_trace(ax, x, y, ok, xl, fixY, yr)
+function plot_trace(ax, x, y, ok, det, xl, fixY, yr)
+% ok: blue line; det & ~ok: orange dots; ~det: red ticks at the bottom
 yok = y;
 yok(~ok) = NaN;
 plot(ax, x, yok, 'Color', [0 0.4470 0.7410])
-if any(~ok)
+flag = det & ~ok & isfinite(y);
+if any(flag)
     hold(ax, 'on')
-    plot(ax, x(~ok), y(~ok), '.', 'Color', [0.65 0.65 0.65], 'MarkerSize', 6)
+    plot(ax, x(flag), y(flag), '.', 'Color', [1 0.5 0], 'MarkerSize', 12)
     hold(ax, 'off')
 end
 set(ax, 'XLim', xl, 'YLimMode', 'manual');
+set_ylim(ax, y, yok, fixY, yr)
+if any(~det)
+    yl = ax.YLim;
+    hold(ax, 'on')
+    plot(ax, x(~det), repmat(yl(1) + 0.04 * diff(yl), sum(~det), 1), '|', ...
+        'Color', [0.85 0 0], 'MarkerSize', 8)
+    hold(ax, 'off')
+    ax.YLim = yl;
+end
+end
+
+function set_ylim(ax, y, yok, fixY, yr)
 if fixY && ~isempty(yr) && all(isfinite(yr)) && yr(2) > yr(1)
     lim = yr;
 else

@@ -20,6 +20,7 @@ for i = 1:length(n_ROIs)
     if i == 1
         % draw stim timing
         fill(ax, s.stim_area_X, s.stim_area_Y, [0.9, 0.9, 0.9], 'EdgeColor', 'none');
+        Plot_eye_excluded_area(app, ax);   % removed for eye movement: orange
         hold(ax, 'on')
     end
     

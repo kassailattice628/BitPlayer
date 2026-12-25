@@ -7,6 +7,7 @@ function P = Get_pupil_trial(pupil_file, n)
 %   P.t_stim  frame time from the stimulus onset (s)
 %   P.cx, P.cy, P.dia, P.dia_mm, P.minor, P.angle, P.glint_x, P.glint_y
 %   P.ok      logical, frames to use
+%   P.detected logical, pupil found (ok or flagged); false = blink, eyelid...
 %   P.range   session-wide [min max] of cx, cy, dia, dia_mm (ok frames),
 %             for Fix_Y
 % Returns [] if trial n is not in the file.
@@ -74,6 +75,7 @@ for i = 1:numel(keys)
     end
 end
 P.ok = S.ok(row, 1:nf)' > 0;
+P.detected = S.detected(row, 1:nf)' > 0;   % pupil found (ok or flagged)
 P.range = S.range;
 P.n_frames = nf;
 end
