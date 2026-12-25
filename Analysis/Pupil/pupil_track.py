@@ -13,6 +13,9 @@ e.g. the DLC environment):
     python pupil_track.py /path/to/Movie_7 --out /path/to/results/Movie_7
     python pupil_track.py /path/to/Movie_7 --thr 0.45 --overlay 5
     python pupil_track.py /path/to/Movie_7/trial_003.avi     # one movie only
+    python pupil_track.py /path/to/Movie_7 --trials 324 --threshold 33
+        # redo trial_324 with a fixed threshold (grey level); the other
+        # trials' results are kept and the session files are rebuilt
 
 Output (default: <session>/pupil/):
     trial_XXX_pupil.csv   one row per frame (see COLUMNS below)
@@ -27,6 +30,9 @@ Method (tested 2026-12-10 on Movie_7: 200/200 frames, centre jitter
     from the darkest pixels and the roundest, darkest blob (circularity x
     contrast with the surrounding ring) gives the pupil and iris levels;
     threshold = pupil level + thr * (iris - pupil level), thr = 0.5.
+    --threshold T uses the grey level T instead (for a trial where the
+    automatic levels fail, e.g. a half-closed eye; summary column
+    threshold_set = manual).
  2. Occluders = thin bright structures (glints, whiskers, hairs: white
     top-hat > 60, or >= 250). Inside the pupil they are counted as pupil, so
     that a whisker across the pupil does not split it.
@@ -364,7 +370,13 @@ def find_trials(folder: str) -> list[tuple[str, str]]:
 
 
 def analyze_session(folder: str, out: str | None, P: Params, overlay: int = 0,
-                    trials: list[tuple[str, str]] | None = None) -> pd.DataFrame:
+                    trials: list[tuple[str, str]] | None = None,
+                    threshold: float | None = None, merge: bool = False) -> pd.DataFrame:
+    """threshold: fixed grey level instead of the automatic one.
+    merge: only `trials` are analysed; the rows of the other trials in an
+    existing pupil_summary.csv and their trial_XXX_pupil.csv are kept, and
+    pupil_summary.csv, pupil_session.mat and pupil_overview.png are rebuilt
+    from all of them."""
     out = out or os.path.join(folder, "pupil")
     os.makedirs(out, exist_ok=True)
     if trials is None:
@@ -382,7 +394,12 @@ def analyze_session(folder: str, out: str | None, P: Params, overlay: int = 0,
             print(f"{name}: {e}")
             summary.append({"trial": name, "movie": os.path.basename(movie), "error": str(e)})
             continue
-        df, lv = track_movie(frames, P)
+        if threshold is None:
+            df, lv = track_movie(frames, P)
+        else:
+            df, lv = track_movie(frames, P, levels={
+                "pupil_level": np.nan, "iris_level": np.nan,
+                "threshold": float(threshold), "ratio": np.nan})
         fm = load_frames_mat(os.path.join(folder, f"{name}_frames.mat"))
         n = len(df)
         for col in ("t_rel", "t_stim"):
@@ -406,6 +423,7 @@ def analyze_session(folder: str, out: str | None, P: Params, overlay: int = 0,
             "um_per_px": umpx, "stim_on_rel": fm["stim_on_rel"],
             "pupil_level": lv["pupil_level"], "iris_level": lv["iris_level"],
             "ratio": lv["ratio"], "threshold": lv["threshold"],
+            "threshold_set": "auto" if threshold is None else "manual",
             "seconds": time.time() - t0,
         }
         for f in ("flag_shape", "flag_small", "flag_jump", "flag_hidden", "flag_fit", "flag_near"):
@@ -413,11 +431,14 @@ def analyze_session(folder: str, out: str | None, P: Params, overlay: int = 0,
         summary.append(row)
         print(f"{name}: ok {row['ok']}/{n} (detected {row['detected']}), "
               f"dia {row['dia_median_px']:.1f} px = {row['dia_median_mm']:.2f} mm, "
-              f"ratio {lv['ratio']:.2f}, {row['seconds']:.1f} s")
+              f"threshold {lv['threshold']:.1f} ({row['threshold_set']}), "
+              f"{row['seconds']:.1f} s")
         if overlay > 0 and len(per_trial) <= overlay:
             plot_qc(frames, df, os.path.join(out, f"pupil_qc_{name}.png"), name)
 
     S = pd.DataFrame(summary)
+    if merge:
+        S, per_trial = _merge_previous(S, per_trial, out)
     S.to_csv(os.path.join(out, "pupil_summary.csv"), index=False, float_format="%.4f")
     save_mat(per_trial, os.path.join(out, "pupil_session.mat"), P)
     if per_trial:
@@ -426,6 +447,25 @@ def analyze_session(folder: str, out: str | None, P: Params, overlay: int = 0,
     okt = S["ok"].sum() if "ok" in S else 0
     print(f"Done: {len(per_trial)} trials, ok {okt}/{tot} frames. Results in {out}")
     return S
+
+
+def _merge_previous(S: pd.DataFrame, per_trial: dict, out: str):
+    """Add the other trials of an earlier run in `out` (summary rows and
+    trial_XXX_pupil.csv) to the trials just analysed."""
+    path = os.path.join(out, "pupil_summary.csv")
+    if os.path.isfile(path):
+        old = pd.read_csv(path)
+        if "threshold_set" not in old:
+            old["threshold_set"] = "auto"
+        old = old[~old["trial"].isin(S["trial"])]
+        S = pd.concat([old, S], ignore_index=True)
+        S = S.sort_values("trial").reset_index(drop=True)
+    per_trial = dict(per_trial)
+    for name in S["trial"]:
+        csv = os.path.join(out, f"{name}_pupil.csv")
+        if name not in per_trial and os.path.isfile(csv):
+            per_trial[name] = pd.read_csv(csv)
+    return S, per_trial
 
 
 # --------------------------------------------------------------------------
@@ -536,6 +576,12 @@ def main(argv=None):
                     help="used if frames.mat has no session.um_per_px (default 22)")
     ap.add_argument("--min-area", type=int, default=Params.min_area,
                     help="smallest pupil area in px^2 (default 20, about 5 px across)")
+    ap.add_argument("--threshold", type=float, default=None,
+                    help="fixed threshold (grey level 0-255) instead of the automatic one; "
+                         "see 'threshold' in pupil_summary.csv for the usual values")
+    ap.add_argument("--trials", type=int, nargs="+", default=None,
+                    help="analyse only these trial numbers (e.g. --trials 323 324) and keep "
+                         "the results of the other trials")
     ap.add_argument("--overlay", type=int, default=3,
                     help="QC images for the first N trials (default 3, 0 = none)")
     a = ap.parse_args(argv)
@@ -547,9 +593,21 @@ def main(argv=None):
         name = re.match(r"(trial_\d+)\.", os.path.basename(path))
         if not name:
             sys.exit(f"not a trial_XXX movie: {path}")
-        analyze_session(folder, a.out, P, overlay=a.overlay, trials=[(name.group(1), path)])
+        analyze_session(folder, a.out, P, overlay=a.overlay, trials=[(name.group(1), path)],
+                        threshold=a.threshold, merge=True)
     elif os.path.isdir(path):
-        analyze_session(path, a.out, P, overlay=a.overlay)
+        trials = None
+        if a.trials:
+            allt = dict(find_trials(path))
+            want = [f"trial_{k:03d}" for k in a.trials]
+            missing = [w for w in want if w not in allt]
+            if missing:
+                sys.exit(f"not found in {path}: {', '.join(missing)}")
+            trials = [(w, allt[w]) for w in want]
+        elif a.threshold is not None:
+            print("note: --threshold without --trials applies to every trial")
+        analyze_session(path, a.out, P, overlay=a.overlay, trials=trials,
+                        threshold=a.threshold, merge=trials is not None)
     else:
         sys.exit(f"not found: {path}")
 
