@@ -15,9 +15,30 @@ python pupil_track.py /path/to/20261209Camera/test/Movie_7
 python pupil_track.py /path/to/Movie_7 --out ~/results/Movie_7   # results elsewhere
 python pupil_track.py /path/to/Movie_7 --thr 0.45 --overlay 5     # options
 python pupil_track.py /path/to/Movie_7 --min-area 20               # smallest pupil (px^2)
+python pupil_track.py /path/to/Movie_7 --trials 324 --threshold 33  # redo one trial
 ```
 
 About 1 ms per frame (0.2-0.5 s per 200-frame trial), no GPU.
+
+## Redo trials with a fixed threshold
+
+The threshold is set per trial from the movie itself. When the eye is half
+closed for most of a trial, that can go wrong: the trial gets 0 ok frames and
+a `threshold` in `pupil_summary.csv` far above the other trials (2026-12-24,
+Movie_1 trial_324: 63.5, the others 29-35). Redo such a trial with a fixed
+grey level near the other trials' values:
+
+```
+python pupil_track.py /path/to/Movie_1 --trials 324 --threshold 33
+python pupil_track.py /path/to/Movie_1 --trials 323 324 --threshold 33 --overlay 2
+```
+
+Only the listed trials are analysed again. The other trials' results are kept,
+and `pupil_summary.csv`, `pupil_session.mat` and `pupil_overview.png` are
+rebuilt from all trials. The column `threshold_set` says `manual` for these
+trials (`pupil_level`, `iris_level` and `ratio` are then empty). A single
+movie (`pupil_track.py .../trial_324.mp4`) is merged in the same way.
+`--threshold` without `--trials` applies to every trial.
 
 ## Output (default `<Movie_N>/pupil/`)
 

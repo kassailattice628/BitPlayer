@@ -26,10 +26,15 @@ Th_positive = Me + threshold*SD;
 Th_negative = Me - threshold*SD;
 
 %% Find stim ON trials
+% Camera pupil results: trials with eye movement, 2026-12-25
+[eye_excl, eye_E] = Get_eye_excluded_trials(app);
 trial_stimON = [];
 for i_p = 1:size(p,2)
 
     if ~p{i_p}.stim1.Blank
+        if i_p <= numel(eye_excl) && eye_excl(i_p)
+            continue;   % listed by Get_eye_excluded_trials
+        end
         
         % Remove trials with saccade, blink or large drift of center of the
         % pupil.
@@ -187,6 +192,9 @@ end
 
 %% Update imgobj
 im.dFF_stim_average = dFF_stim_average;
+% trials left out because the eye moved (empty if not used), 2026-12-25
+im.eye_excluded = find(eye_excl);
+im.eye_movement = eye_E;
 % im.dFF_peak_each = dFF_peak_each_trials;
 im.dFF_peak_each_positive = Peak_each;
 im.dFF_peak_each_negative = Peak_each_inverted;

@@ -9,6 +9,13 @@ function Plot_camera_eye(app)
 % other one is shorted (flat).
 %
 % Frame times: t(1, n) + t_rel (strobe-based, from trial_XXX_frames.mat).
+%
+% Eye movement check (2026-12-25): the window used by
+% Get_eye_movement_trials (pre-stimulus + stimulus) is shaded orange on the
+% X and Y plots; a trial that would be removed from the dFF averages
+% ("Remove saccade/blink trials" in BitPlayer_2P) gets a red title.
+% Threshold: mainvar.eye_move_px (set from "Eye move (px)" in
+% BitPlayer_2P, default 2).
 
 n = app.n_in_loop;
 t = app.SaveTimestamps(:, n);
@@ -45,12 +52,12 @@ if ~isempty(P)
 
     plot_trace(app.UIAxes_1, tt, P.cx, P.ok, xl, fixY, P.range.cx);
     title(app.UIAxes_1, sprintf('Pupil centre X  (ok %d/%d frames)', nOK, P.n_frames))
-    ylabel(app.UIAxes_1, 'X (px, image)')
+    ylabel(app.UIAxes_1, 'X (px, image: right +)')
     Add_stim_timing(app.UIAxes_1, ON, OFF, 'Horizontal')
 
     plot_trace(app.UIAxes_2, tt, P.cy, P.ok, xl, fixY, P.range.cy);
     title(app.UIAxes_2, 'Pupil centre Y')
-    ylabel(app.UIAxes_2, 'Y (px, down +)')
+    ylabel(app.UIAxes_2, 'Y (px, image: down +)')
     Add_stim_timing(app.UIAxes_2, ON, OFF, 'Vertical')
 
     if any(isfinite(P.dia_mm))
@@ -62,6 +69,8 @@ if ~isempty(P)
     end
     title(app.UIAxes_3, 'Pupil diameter (major axis)')
     Add_stim_timing(app.UIAxes_3, ON, OFF, 'Diameter')
+
+    show_eye_check(app, n, ON, nOK, P.n_frames)
   catch ME
     warning('Plot_camera_eye:Pupil', 'Pupil results not shown (%s).', ME.message);
     P = [];
@@ -88,6 +97,49 @@ end
 end
 
 %% ------------------------------------------------------------------------
+function show_eye_check(app, n, ON, nOK, nFrames)
+% Window and result of the eye movement check for this trial.
+if isempty(ON)
+    return
+end
+thr = 2;
+if isfield(app.mainvar, 'eye_move_px') && ~isempty(app.mainvar.eye_move_px)
+    thr = app.mainvar.eye_move_px;
+end
+E = Get_eye_movement_trials(app.mainvar.pupil_file, app.ParamsSave, ...
+    app.SaveTimestamps, thr, n);
+if any(isnan(E.win(n, :)))
+    return
+end
+w = ON(1) + E.win(n, :);
+for ax = [app.UIAxes_1, app.UIAxes_2]
+    yl = ax.YLim;
+    hold(ax, 'on')
+    h = patch(ax, w([1 2 2 1]), yl([1 1 2 2]), [1 0.6 0.1], ...
+        'FaceAlpha', 0.12, 'EdgeColor', 'none', 'HitTest', 'off');
+    uistack(h, 'bottom')
+    hold(ax, 'off')
+    ax.YLim = yl;
+end
+d = E.max_disp(n);
+switch E.reason{n}
+    case ''
+        msg = sprintf('eye still: %.1f px (< %.1f)', d, thr);
+        col = [0 0 0];
+    case 'moved'
+        msg = sprintf('EYE MOVED: %.1f px (>= %.1f)', d, thr);
+        col = [0.85 0 0];
+    case 'blink'
+        msg = sprintf('BLINK / no pupil: %d frames', E.n_notok(n));
+        col = [0.85 0 0];
+    otherwise   % blink+moved
+        msg = sprintf('BLINK %d frames + MOVED %.1f px', E.n_notok(n), d);
+        col = [0.85 0 0];
+end
+title(app.UIAxes_1, sprintf('Pupil centre X  (ok %d/%d frames)   %s', nOK, nFrames, msg), ...
+    'Color', col)
+end
+
 function plot_trace(ax, x, y, ok, xl, fixY, yr)
 yok = y;
 yok(~ok) = NaN;

@@ -135,6 +135,12 @@ for i = 1:size(p, 2) % Extract stimulus
     end
 end
 
+%% Leave out trials with eye movement (camera pupil results), 2026-12-25
+% "Remove saccade/blink trials" in BitPlayer_2P; threshold "Eye move (px)".
+[eye_excl, eye_E] = Get_eye_excluded_trials(app);
+n_ex = min(numel(eye_excl), numel(stim));
+stim(eye_excl(1:n_ex)) = NaN;
+
 %% Set length of time points for stimulus average
 [p_prestim, p_stim, p_poststim] = Set_length_averaged_timepoint(s, im);
 p_data = p_prestim + p_stim + p_poststim;
@@ -288,6 +294,9 @@ im.roi_positive = roi_positive;
 im.roi_negative = roi_negative;
 
 im.order_stim = ic;
+% trials left out because the eye moved (empty if not used), 2026-12-25
+im.eye_excluded = find(eye_excl);
+im.eye_movement = eye_E;
 % stimulus value of each column of dFF_stim_average (e.g. the position
 % number for Uni / Fine Mapping), 2026-12-24
 im.stim_list = stim_list;
